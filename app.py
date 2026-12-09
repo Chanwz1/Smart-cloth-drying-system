@@ -1,14 +1,35 @@
 """Entrypoint and shared navigation for the Streamlit dashboard."""
 
+import pandas as pd
 import streamlit as st
 
 import manual_prediction
 import weather_prediction
-from config import ROOT
+from config import MODEL_LABELS, RECOMMENDED_MODEL, ROOT, TIMEZONE
 
 _navigation_controls = st.components.v2.component(
     "navigation_drawer_controls", js=(ROOT / "assets" / "navigation.js").read_text(encoding="utf-8"),
 )
+
+
+def show_model_selector(update_automatic: bool) -> None:
+    models = list(MODEL_LABELS)
+    previous = st.session_state.get("selected_prediction_model", RECOMMENDED_MODEL)
+    with st.container(key="prediction-model-control"):
+        selected = st.selectbox(
+            "Prediction model", models, index=models.index(previous), key="prediction-model-picker",
+            format_func=lambda name: f"{MODEL_LABELS[name]} (Recommended)" if name == RECOMMENDED_MODEL else MODEL_LABELS[name],
+        )
+    st.session_state.selected_prediction_model = selected
+    if selected == previous:
+        return
+
+    manual_prediction.clear_prediction()
+    for key in ("current_prediction", "latest_prediction", "comparison_result", "current_request"):
+        st.session_state.pop(key, None)
+    if update_automatic and "current_weather" in st.session_state:
+        location = st.session_state.forecast_location
+        weather_prediction.update_current(location, pd.Timestamp.now(tz=TIMEZONE), False, selected)
 
 
 def about() -> None:
@@ -45,6 +66,7 @@ def app() -> None:
     if page in (automatic, manual):
         st.html('<div class="smart-laundry-brand"><h1>Smart Laundry</h1>'
                 '<p>Rainfall Prediction-Based Smart Clothes Drying System</p></div>')
+        show_model_selector(update_automatic=page == manual)
         with st.container(key="prediction-modes", horizontal=True, gap="small"):
             st.page_link(automatic, label="Automatic Prediction", icon=":material/cloud:")
             st.page_link(manual, label="Manual Prediction", icon=":material/edit_note:")

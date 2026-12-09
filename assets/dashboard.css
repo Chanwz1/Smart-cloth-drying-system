@@ -130,7 +130,7 @@
 .block-container:has(.st-key-manual-weather) .st-key-prediction-modes a[href$="manual-prediction"] {
   background: #dceef8; border-color: #90bdd4; color: #134c6c; font-weight: 700;
 }
-.st-key-weather-controls { max-width: 29rem; }
+.st-key-weather-controls, .st-key-prediction-model-control { max-width: 29rem; }
 .live-observation { font-variant-numeric: tabular-nums; }
 .live-place { font-size: clamp(1.35rem, 2.6vw, 2rem); font-weight: 730; letter-spacing: -.035em; }
 .live-observation time { display: block; color: #42637b; font-size: .88rem; margin: .08rem 0 .65rem; }

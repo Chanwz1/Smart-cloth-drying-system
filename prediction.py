@@ -48,28 +48,41 @@ def _load_at(path: Path) -> dict:
         raise ModelError("The exported model file could not be accessed.") from exc
 
 
-def load_model() -> dict:
-    return _load_at(_model_path())
+def load_model(model_name: str | None = None) -> dict:
+    path = _model_path()
+    reference = _load_at(path)
+    if model_name is None or model_name == reference["model_name"]:
+        return reference
+    return _load_comparison_model(model_name, path.parent / "comparison_models", reference)
+
+
+def _load_comparison_model(name: str, directory: Path, reference: dict) -> dict:
+    filename = MODEL_FILES.get(name)
+    if filename is None:
+        raise ModelError("Unknown prediction model.")
+    path = directory / filename
+    if not path.is_file():
+        raise ModelError(f"Export missing for {name}. See the comparison export steps in README.md.")
+    package = _load_at(path)
+    if package["model_name"] != name or any(
+        package.get(key) != reference.get(key)
+        for key in ("target", "rain_threshold_mm", "training_period", "validation_period", "random_state")
+    ):
+        raise ModelError(f"The {name} export does not match the notebook's reference export.")
+    return package
 
 
 def load_comparison_models(selected: dict) -> tuple[dict, dict[str, str]]:
     packages, issues = {}, {}
-    directory = _model_path().parent / "comparison_models"
-    for name, filename in MODEL_FILES.items():
+    path = _model_path()
+    reference = _load_at(path)
+    for name in MODEL_FILES:
         if name == selected["model_name"]:
             continue
-        path = directory / filename
-        if not path.is_file():
-            issues[name] = "Export missing. See the comparison export steps in README.md."
-            continue
         try:
-            package = _load_at(path)
-            if package["model_name"] != name or any(
-                package.get(key) != selected.get(key)
-                for key in ("target", "rain_threshold_mm", "training_period", "validation_period", "random_state")
-            ):
-                raise ModelError("The comparison model does not match the selected export.")
-            packages[name] = package
+            packages[name] = reference if name == reference["model_name"] else _load_comparison_model(
+                name, path.parent / "comparison_models", reference,
+            )
         except ModelError as exc:
             issues[name] = str(exc)
     return packages, issues

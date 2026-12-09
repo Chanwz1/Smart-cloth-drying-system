@@ -13,9 +13,7 @@ from weather_prediction import PredictionSnapshot, forecast_period, prediction_c
 def compare(snapshot: PredictionSnapshot):
     selected = snapshot.risk.model_name
     try:
-        package = load_model()
-        if package["model_name"] != selected:
-            raise ModelError("The selected model changed. Generate a new forecast before comparing results.")
+        package = load_model(selected)
     except ModelError as exc:
         return {selected: snapshot.risk}, {name: str(exc) for name in MODEL_FILES if name != selected}
     return score_comparison(snapshot.row, package, snapshot.risk)

@@ -10,6 +10,7 @@ TREND_HOURS = 24
 HISTORY_HOURS = TREND_HOURS + 3
 WEATHER_CACHE_SECONDS = 300
 MODEL_FILENAME = "Assignment_Final_best_model.joblib"
+RECOMMENDED_MODEL = "LightGBM"
 NOTEBOOK_OUTPUT = ROOT / "Assignment_Final_outputs_v2"
 MODEL_FILES = {
     "Logistic Regression": "logistic_regression.joblib",

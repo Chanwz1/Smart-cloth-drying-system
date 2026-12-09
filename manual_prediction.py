@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from config import FEATURES, HOURLY_FIELDS, LOCATIONS, ROOT, TIMEZONE, Location
+from config import FEATURES, HOURLY_FIELDS, LOCATIONS, RECOMMENDED_MODEL, ROOT, TIMEZONE, Location
 from laundry_animation import time_of_day
 from manual_weather import ManualWeather, load_weather, selection_period
 from prediction import ModelError, load_model, predict_rain, score_comparison
@@ -84,9 +84,14 @@ def set_weather(weather: ManualWeather) -> None:
     st.session_state.manual_revision = st.session_state.get("manual_revision", 0) + 1
 
 
-def reset_inputs() -> None:
-    for key in ("manual_input_context", "manual_prediction", "manual_comparison_result", "manual_result_readings", "manual_result_source"):
+def clear_prediction() -> None:
+    for key in ("manual_prediction", "manual_comparison_result", "manual_result_readings", "manual_result_source"):
         st.session_state.pop(key, None)
+
+
+def reset_inputs() -> None:
+    st.session_state.pop("manual_input_context", None)
+    clear_prediction()
 
 
 def weather_fields(bounds: dict, defaults: list[dict] | None, revision: int, editable: bool) -> dict:
@@ -125,9 +130,9 @@ def previous_weather_fields(bounds: dict, defaults: list[dict] | None, revision:
 
 
 def submit_prediction(location: Location, selected_at: pd.Timestamp, readings: dict, previous: pd.DataFrame,
-                      bounds: dict, source: str) -> None:
+                      bounds: dict, source: str, model_name: str) -> None:
     row = make_manual_row(location, selected_at, readings, previous, bounds)
-    package = load_model()
+    package = load_model(model_name)
     risk = predict_rain(package, row)
     predictions, issues = score_comparison(row, package, risk)
     st.session_state.manual_prediction = PredictionSnapshot(
@@ -180,6 +185,7 @@ def recommendation_text(period: str, timestamp: pd.Timestamp, scene: str) -> tup
 def main() -> None:
     now = pd.Timestamp.now(tz=TIMEZONE)
     default = st.session_state.get("forecast_location", LOCATIONS[0])
+    model_name = st.session_state.get("selected_prediction_model", RECOMMENDED_MODEL)
     with st.container(key="manual-weather"):
         st.subheader("Manual Rainfall Prediction")
         st.caption("Choose an hour and review the weather readings for that hour and the three preceding hours.")
@@ -251,7 +257,7 @@ def main() -> None:
         if submitted:
             try:
                 with st.spinner("Scoring the manual readings…"):
-                    submit_prediction(location, selected_at, readings, previous, bounds, weather.source)
+                    submit_prediction(location, selected_at, readings, previous, bounds, weather.source, model_name)
             except (FeatureError, ModelError) as exc:
                 error = str(exc)
 

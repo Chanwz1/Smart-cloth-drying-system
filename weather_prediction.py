@@ -7,7 +7,7 @@ from html import escape
 import pandas as pd
 import streamlit as st
 
-from config import LOCATIONS, TIMEZONE, WEATHER_CACHE_SECONDS, Location
+from config import LOCATIONS, RECOMMENDED_MODEL, TIMEZONE, WEATHER_CACHE_SECONDS, Location
 from laundry_animation import show_recommendation
 from prediction import ModelError, RainPrediction, load_model, predict_rain
 from preprocessing import FeatureError, current_features
@@ -46,11 +46,11 @@ def forecast_period(start: pd.Timestamp) -> str:
     return f"{start:%d %b %Y, %H:%M}–{end_label} MYT"
 
 
-def predict_hour(location: Location, selected: pd.Timestamp, weather: Weather, source: str) -> PredictionSnapshot:
+def predict_hour(location: Location, selected: pd.Timestamp, weather: Weather, source: str, model_name: str) -> PredictionSnapshot:
     row = current_features(weather.hourly, location.id, selected)
     if row.isna().any(axis=None):
         raise FeatureError("Open-Meteo is missing required readings for this hour or its preceding three hours.")
-    risk = predict_rain(load_model(), row)
+    risk = predict_rain(load_model(model_name), row)
     return PredictionSnapshot(location, weather, selected, source, row, risk, pd.Timestamp.now(tz=TIMEZONE))
 
 
@@ -60,9 +60,9 @@ def save_result(key: str, snapshot: PredictionSnapshot) -> None:
     st.session_state.pop("comparison_result", None)
 
 
-def update_current(location: Location, now: pd.Timestamp, refresh: bool) -> None:
+def update_current(location: Location, now: pd.Timestamp, refresh: bool, model_name: str) -> None:
     hour = now.floor("h")
-    request = (location.id, hour)
+    request = (location.id, hour, model_name)
     recent = st.session_state.get("current_request")
     if (not refresh and recent and recent[0] == request
             and (now - recent[1]).total_seconds() < WEATHER_CACHE_SECONDS):
@@ -77,7 +77,7 @@ def update_current(location: Location, now: pd.Timestamp, refresh: bool) -> None
             st.session_state.current_weather = (location, weather)
             # A failed score for fresh weather must not appear beside an older score.
             st.session_state.pop("current_prediction", None)
-            save_result("current_prediction", predict_hour(location, hour, weather, CURRENT_SOURCE))
+            save_result("current_prediction", predict_hour(location, hour, weather, CURRENT_SOURCE, model_name))
     except (FeatureError, ModelError, WeatherError) as exc:
         st.session_state.current_error = str(exc)
 
@@ -144,7 +144,7 @@ def show_overview(location: Location, timestamp: pd.Timestamp, values: dict, con
     show_weather_strip(values, rainfall, rain_label)
 
 
-def show_current_section(now: pd.Timestamp) -> None:
+def show_current_section(now: pd.Timestamp, model_name: str) -> None:
     with st.container(key="live-weather"):
         st.subheader("Current Weather Prediction")
         with st.container(key="weather-controls"):
@@ -156,12 +156,12 @@ def show_current_section(now: pd.Timestamp) -> None:
                 st.session_state.forecast_location = location
             with refresh_column:
                 refresh = st.button("Refresh", icon=":material/refresh:", width="stretch")
-        update_current(location, now, refresh)
+        update_current(location, now, refresh, model_name)
 
         stored_weather = st.session_state.get("current_weather")
         weather = stored_weather[1] if stored_weather and stored_weather[0] == location else None
         snapshot = st.session_state.get("current_prediction")
-        if snapshot is not None and snapshot.location != location:
+        if snapshot is not None and (snapshot.location != location or snapshot.risk.model_name != model_name):
             snapshot = None
         values = weather.current if weather else {}
         rain_reported = bool(weather and weather.reports_rain)
@@ -186,4 +186,5 @@ def show_current_section(now: pd.Timestamp) -> None:
 
 
 def main() -> None:
-    show_current_section(pd.Timestamp.now(tz=TIMEZONE))
+    model_name = st.session_state.get("selected_prediction_model", RECOMMENDED_MODEL)
+    show_current_section(pd.Timestamp.now(tz=TIMEZONE), model_name)

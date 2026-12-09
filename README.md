@@ -4,6 +4,7 @@ A Streamlit prototype for deciding when to dry clothes outdoors in seven Malaysi
 
 ### Dashboard pages
 
+- The **Prediction model** dropdown above both prediction modes defaults to **LightGBM (Recommended)**. Choosing another model updates the automatic forecast and keeps the manual weather entries. Press **Predict Rainfall** in Manual Prediction to score those entries with the new model's fitted pipeline and saved threshold.
 - **Weather Prediction** opens **Automatic Prediction**, which uses current Open-Meteo conditions. In **Manual Prediction**, choose a location, date, and hourly time in Malaysia Time. Past selections use an exact four-hour window from the training CSV or Open-Meteo historical estimates. The current hourly period uses Open-Meteo. Both are read-only. Future selections start blank for manual entry. The app builds the 31 model inputs and runs the four saved pipelines using their saved thresholds.
 - **Predict Rainfall** enables when the twelve selected-hour readings and all six weather readings for each of the preceding three hours are present. Use **Advanced Weather Inputs** to review those earlier readings or enter them for a future scenario.
 - Both prediction pages use the same animated laundry scene. Its lighting follows Malaysia time. A high next-hour risk brings the laundry inside under dark clouds. Raindrops appear for rain reported by Open-Meteo or in the submitted manual readings.
