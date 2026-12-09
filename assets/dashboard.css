@@ -8,7 +8,6 @@
 .smart-laundry-brand p { color: #48677c; margin: .25rem 0 .2rem; font-size: .92rem; }
 .st-key-live-weather h2, .st-key-laundry-planner h2 { padding-top: 0; padding-bottom: 0; letter-spacing: -.028em; }
 .st-key-weather-controls { max-width: 29rem; }
-.st-key-planner-inputs { max-width: 50rem; }
 .st-key-laundry-planner { border-top: 1px solid #ccdfeb; padding-top: 1.65rem; margin-top: .6rem; --laundry-art-width: 660px; }
 .live-observation { font-variant-numeric: tabular-nums; }
 .live-place { font-size: clamp(1.35rem, 2.6vw, 2rem); font-weight: 730; letter-spacing: -.035em; }
@@ -57,12 +56,10 @@
 @media (max-width: 640px) {
   .block-container { padding-top: 3.65rem; }
   .weather-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .st-key-weather-controls [data-testid="stHorizontalBlock"], .st-key-planner-inputs [data-testid="stHorizontalBlock"] {
-    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; align-items: end;
+  .st-key-weather-controls [data-testid="stHorizontalBlock"] {
+    display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: .75rem; align-items: end;
   }
-  .st-key-weather-controls [data-testid="stHorizontalBlock"] { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
-  .st-key-weather-controls [data-testid="stColumn"], .st-key-planner-inputs [data-testid="stColumn"] {
+  .st-key-weather-controls [data-testid="stColumn"] {
     min-width: 0 !important; width: auto !important;
   }
-  .st-key-planner-inputs [data-testid="stColumn"]:nth-child(3) { grid-column: 1 / -1; }
 }

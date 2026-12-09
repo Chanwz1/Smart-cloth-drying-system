@@ -1,7 +1,7 @@
 """Current weather and independent time-based laundry planning."""
 
 from dataclasses import dataclass
-from datetime import datetime, time
+from datetime import time
 from html import escape
 
 import pandas as pd
@@ -11,7 +11,7 @@ from config import LOCATIONS, TIMEZONE, WEATHER_CACHE_SECONDS, Location
 from laundry_animation import show_recommendation
 from prediction import ModelError, RainPrediction, load_model, predict_rain
 from preprocessing import FeatureError, current_features
-from weather_api import CURRENT_SOURCE, Weather, WeatherError, fetch_selected_weather, fetch_weather, selectable_dates
+from weather_api import CURRENT_SOURCE, Weather, WeatherError, fetch_weather
 
 HOURS = tuple(time(hour) for hour in range(24))
 CONDITIONS = {
@@ -28,7 +28,7 @@ CONDITIONS = {
 @dataclass(frozen=True)
 class PredictionSnapshot:
     location: Location
-    weather: Weather
+    weather: Weather | None
     selected_at: pd.Timestamp
     source: str
     row: pd.DataFrame
@@ -173,49 +173,11 @@ def show_current_section(now: pd.Timestamp) -> Location:
     return location
 
 
-def show_planner(location: Location, now: pd.Timestamp) -> None:
-    with st.container(key="laundry-planner"):
-        st.subheader("Plan Your Laundry")
-        st.caption(f"Choose a date and hour for {location.name}.")
-        first, last = selectable_dates(now.date())
-        with st.container(key="planner-inputs"):
-            dates, times, action = st.columns([1.2, 1, 1.04], vertical_alignment="bottom")
-            with dates:
-                day = st.date_input("Date", value=st.session_state.get("forecast_date", now.date()),
-                                    min_value=first, max_value=last, format="DD/MM/YYYY", key="forecast-date-widget")
-                if day is not None:
-                    st.session_state.forecast_date = day
-            with times:
-                hour = st.selectbox("Time (MYT)", HOURS, index=st.session_state.get("plan_hour", now.hour),
-                                    format_func=lambda slot: f"{slot:%H:%M}", key="planner-hour")
-                st.session_state.plan_hour = hour.hour
-            with action:
-                submit = st.button("Predict Rainfall", type="primary", width="stretch", disabled=day is None)
-
-        if submit:
-            selected = pd.Timestamp(datetime.combine(day, hour), tz=TIMEZONE)
-            try:
-                with st.spinner("Checking weather for your plan…"):
-                    weather, source = fetch_selected_weather(location, selected, now)
-                    save_result("custom_prediction", predict_hour(location, selected, weather, source))
-            except (FeatureError, ModelError, WeatherError) as exc:
-                st.error(str(exc))
-        planned = st.session_state.get("custom_prediction")
-        if planned:
-            details, illustration = st.columns([1, 1.8], gap="medium", vertical_alignment="center")
-            with details:
-                if planned.location != location or planned.selected_at.date() != day or planned.selected_at.time() != hour:
-                    st.caption("Last successful plan")
-                st.markdown(f"**{planned.location.name}** · {planned.selected_at:%d %b %Y, %H:%M} MYT")
-                st.caption(planned.source)
-                show_risk(planned)
-            with illustration:
-                show_recommendation(scene_for(planned, now), key="planned-laundry-recommendation")
-
-
 def main() -> None:
+    from manual_prediction import show_manual_prediction
+
     st.html('<div class="smart-laundry-brand"><h1>Smart Laundry</h1>'
             '<p>Rainfall Prediction-Based Smart Clothes Drying System</p></div>')
     now = pd.Timestamp.now(tz=TIMEZONE)
     location = show_current_section(now)
-    show_planner(location, now)
+    show_manual_prediction(location, now)

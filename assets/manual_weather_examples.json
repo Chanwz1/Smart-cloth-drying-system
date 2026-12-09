@@ -1,0 +1,482 @@
+{
+  "dataset": "malaysia_weather_last_v2.csv",
+  "observed_bounds": {
+    "temperature_2m": [
+      19.1,
+      37.8
+    ],
+    "relative_humidity_2m": [
+      26.0,
+      100.0
+    ],
+    "dew_point_2m": [
+      13.2,
+      29.8
+    ],
+    "surface_pressure": [
+      996.8,
+      1017.2
+    ],
+    "cloud_cover": [
+      0.0,
+      100.0
+    ],
+    "cloud_cover_low": [
+      0.0,
+      100.0
+    ],
+    "cloud_cover_mid": [
+      0.0,
+      100.0
+    ],
+    "cloud_cover_high": [
+      0.0,
+      100.0
+    ],
+    "wind_speed_10m": [
+      0.0,
+      38.5
+    ],
+    "wind_gusts_10m": [
+      0.7,
+      77.0
+    ],
+    "shortwave_radiation": [
+      0.0,
+      1063.0
+    ],
+    "rain": [
+      0.0,
+      67.9
+    ]
+  },
+  "examples": {
+    "0": {
+      "time": "2025-09-01T15:00:00",
+      "readings": [
+        {
+          "temperature_2m": 29.8,
+          "relative_humidity_2m": 69,
+          "dew_point_2m": 23.5,
+          "surface_pressure": 1003.7,
+          "cloud_cover": 100,
+          "cloud_cover_low": 11,
+          "cloud_cover_mid": 33,
+          "cloud_cover_high": 100,
+          "wind_speed_10m": 6.9,
+          "wind_gusts_10m": 21.2,
+          "shortwave_radiation": 711.0,
+          "rain": 0.1
+        },
+        {
+          "temperature_2m": 30.5,
+          "relative_humidity_2m": 66,
+          "dew_point_2m": 23.3,
+          "surface_pressure": 1002.6,
+          "cloud_cover": 100,
+          "cloud_cover_low": 6,
+          "cloud_cover_mid": 4,
+          "cloud_cover_high": 100,
+          "wind_speed_10m": 7.6,
+          "wind_gusts_10m": 21.6,
+          "shortwave_radiation": 676.0,
+          "rain": 0.0
+        },
+        {
+          "temperature_2m": 31.5,
+          "relative_humidity_2m": 62,
+          "dew_point_2m": 23.4,
+          "surface_pressure": 1001.4,
+          "cloud_cover": 100,
+          "cloud_cover_low": 7,
+          "cloud_cover_mid": 6,
+          "cloud_cover_high": 100,
+          "wind_speed_10m": 7.9,
+          "wind_gusts_10m": 22.7,
+          "shortwave_radiation": 861.0,
+          "rain": 0.0
+        },
+        {
+          "temperature_2m": 31.5,
+          "relative_humidity_2m": 63,
+          "dew_point_2m": 23.6,
+          "surface_pressure": 1000.5,
+          "cloud_cover": 100,
+          "cloud_cover_low": 11,
+          "cloud_cover_mid": 7,
+          "cloud_cover_high": 100,
+          "wind_speed_10m": 8.1,
+          "wind_gusts_10m": 23.4,
+          "shortwave_radiation": 779.0,
+          "rain": 0.0
+        }
+      ]
+    },
+    "1": {
+      "time": "2025-09-01T15:00:00",
+      "readings": [
+        {
+          "temperature_2m": 27.2,
+          "relative_humidity_2m": 80,
+          "dew_point_2m": 23.5,
+          "surface_pressure": 1005.2,
+          "cloud_cover": 100,
+          "cloud_cover_low": 0,
+          "cloud_cover_mid": 100,
+          "cloud_cover_high": 73,
+          "wind_speed_10m": 5.9,
+          "wind_gusts_10m": 15.1,
+          "shortwave_radiation": 189.0,
+          "rain": 0.0
+        },
+        {
+          "temperature_2m": 28.9,
+          "relative_humidity_2m": 65,
+          "dew_point_2m": 21.7,
+          "surface_pressure": 1004.1,
+          "cloud_cover": 100,
+          "cloud_cover_low": 0,
+          "cloud_cover_mid": 100,
+          "cloud_cover_high": 81,
+          "wind_speed_10m": 9.8,
+          "wind_gusts_10m": 23.8,
+          "shortwave_radiation": 500.0,
+          "rain": 0.0
+        },
+        {
+          "temperature_2m": 27.4,
+          "relative_humidity_2m": 66,
+          "dew_point_2m": 20.4,
+          "surface_pressure": 1002.9,
+          "cloud_cover": 100,
+          "cloud_cover_low": 0,
+          "cloud_cover_mid": 100,
+          "cloud_cover_high": 97,
+          "wind_speed_10m": 14.8,
+          "wind_gusts_10m": 31.7,
+          "shortwave_radiation": 173.0,
+          "rain": 0.0
+        },
+        {
+          "temperature_2m": 27.1,
+          "relative_humidity_2m": 70,
+          "dew_point_2m": 21.3,
+          "surface_pressure": 1002.0,
+          "cloud_cover": 100,
+          "cloud_cover_low": 0,
+          "cloud_cover_mid": 99,
+          "cloud_cover_high": 100,
+          "wind_speed_10m": 11.2,
+          "wind_gusts_10m": 31.3,
+          "shortwave_radiation": 202.0,
+          "rain": 0.0
+        }
+      ]
+    },
+    "2": {
+      "time": "2025-09-01T15:00:00",
+      "readings": [
+        {
+          "temperature_2m": 31.3,
+          "relative_humidity_2m": 67,
+          "dew_point_2m": 24.5,
+          "surface_pressure": 1008.5,
+          "cloud_cover": 100,
+          "cloud_cover_low": 3,
+          "cloud_cover_mid": 2,
+          "cloud_cover_high": 100,
+          "wind_speed_10m": 3.1,
+          "wind_gusts_10m": 18.4,
+          "shortwave_radiation": 802.0,
+          "rain": 0.0
+        },
+        {
+          "temperature_2m": 32.2,
+          "relative_humidity_2m": 63,
+          "dew_point_2m": 24.3,
+          "surface_pressure": 1007.8,
+          "cloud_cover": 96,
+          "cloud_cover_low": 7,
+          "cloud_cover_mid": 4,
+          "cloud_cover_high": 96,
+          "wind_speed_10m": 0.6,
+          "wind_gusts_10m": 18.7,
+          "shortwave_radiation": 905.0,
+          "rain": 0.0
+        },
+        {
+          "temperature_2m": 31.8,
+          "relative_humidity_2m": 65,
+          "dew_point_2m": 24.5,
+          "surface_pressure": 1007.1,
+          "cloud_cover": 96,
+          "cloud_cover_low": 8,
+          "cloud_cover_mid": 1,
+          "cloud_cover_high": 96,
+          "wind_speed_10m": 6.9,
+          "wind_gusts_10m": 26.3,
+          "shortwave_radiation": 822.0,
+          "rain": 0.0
+        },
+        {
+          "temperature_2m": 31.6,
+          "relative_humidity_2m": 69,
+          "dew_point_2m": 25.3,
+          "surface_pressure": 1006.1,
+          "cloud_cover": 81,
+          "cloud_cover_low": 7,
+          "cloud_cover_mid": 2,
+          "cloud_cover_high": 80,
+          "wind_speed_10m": 8.7,
+          "wind_gusts_10m": 30.6,
+          "shortwave_radiation": 857.0,
+          "rain": 0.0
+        }
+      ]
+    },
+    "3": {
+      "time": "2025-09-01T15:00:00",
+      "readings": [
+        {
+          "temperature_2m": 31.3,
+          "relative_humidity_2m": 63,
+          "dew_point_2m": 23.4,
+          "surface_pressure": 1007.9,
+          "cloud_cover": 100,
+          "cloud_cover_low": 0,
+          "cloud_cover_mid": 1,
+          "cloud_cover_high": 100,
+          "wind_speed_10m": 6.1,
+          "wind_gusts_10m": 22.3,
+          "shortwave_radiation": 753.0,
+          "rain": 0.0
+        },
+        {
+          "temperature_2m": 32.3,
+          "relative_humidity_2m": 59,
+          "dew_point_2m": 23.2,
+          "surface_pressure": 1006.9,
+          "cloud_cover": 100,
+          "cloud_cover_low": 0,
+          "cloud_cover_mid": 14,
+          "cloud_cover_high": 100,
+          "wind_speed_10m": 5.6,
+          "wind_gusts_10m": 23.0,
+          "shortwave_radiation": 911.0,
+          "rain": 0.1
+        },
+        {
+          "temperature_2m": 32.3,
+          "relative_humidity_2m": 58,
+          "dew_point_2m": 23.0,
+          "surface_pressure": 1005.9,
+          "cloud_cover": 99,
+          "cloud_cover_low": 6,
+          "cloud_cover_mid": 2,
+          "cloud_cover_high": 99,
+          "wind_speed_10m": 3.8,
+          "wind_gusts_10m": 19.1,
+          "shortwave_radiation": 716.0,
+          "rain": 0.0
+        },
+        {
+          "temperature_2m": 33.1,
+          "relative_humidity_2m": 56,
+          "dew_point_2m": 23.2,
+          "surface_pressure": 1004.9,
+          "cloud_cover": 100,
+          "cloud_cover_low": 12,
+          "cloud_cover_mid": 5,
+          "cloud_cover_high": 100,
+          "wind_speed_10m": 3.7,
+          "wind_gusts_10m": 18.4,
+          "shortwave_radiation": 845.0,
+          "rain": 0.0
+        }
+      ]
+    },
+    "4": {
+      "time": "2025-09-01T15:00:00",
+      "readings": [
+        {
+          "temperature_2m": 30.0,
+          "relative_humidity_2m": 71,
+          "dew_point_2m": 24.2,
+          "surface_pressure": 1008.4,
+          "cloud_cover": 100,
+          "cloud_cover_low": 12,
+          "cloud_cover_mid": 29,
+          "cloud_cover_high": 100,
+          "wind_speed_10m": 10.8,
+          "wind_gusts_10m": 27.4,
+          "shortwave_radiation": 738.0,
+          "rain": 0.1
+        },
+        {
+          "temperature_2m": 30.9,
+          "relative_humidity_2m": 65,
+          "dew_point_2m": 23.7,
+          "surface_pressure": 1007.4,
+          "cloud_cover": 100,
+          "cloud_cover_low": 16,
+          "cloud_cover_mid": 100,
+          "cloud_cover_high": 100,
+          "wind_speed_10m": 10.2,
+          "wind_gusts_10m": 27.0,
+          "shortwave_radiation": 797.0,
+          "rain": 0.1
+        },
+        {
+          "temperature_2m": 30.6,
+          "relative_humidity_2m": 66,
+          "dew_point_2m": 23.6,
+          "surface_pressure": 1006.3,
+          "cloud_cover": 100,
+          "cloud_cover_low": 11,
+          "cloud_cover_mid": 23,
+          "cloud_cover_high": 100,
+          "wind_speed_10m": 8.6,
+          "wind_gusts_10m": 25.9,
+          "shortwave_radiation": 589.0,
+          "rain": 0.2
+        },
+        {
+          "temperature_2m": 31.1,
+          "relative_humidity_2m": 63,
+          "dew_point_2m": 23.3,
+          "surface_pressure": 1005.7,
+          "cloud_cover": 100,
+          "cloud_cover_low": 22,
+          "cloud_cover_mid": 56,
+          "cloud_cover_high": 100,
+          "wind_speed_10m": 7.1,
+          "wind_gusts_10m": 22.3,
+          "shortwave_radiation": 810.0,
+          "rain": 0.2
+        }
+      ]
+    },
+    "5": {
+      "time": "2025-09-01T15:00:00",
+      "readings": [
+        {
+          "temperature_2m": 27.1,
+          "relative_humidity_2m": 81,
+          "dew_point_2m": 23.5,
+          "surface_pressure": 1008.9,
+          "cloud_cover": 100,
+          "cloud_cover_low": 0,
+          "cloud_cover_mid": 100,
+          "cloud_cover_high": 100,
+          "wind_speed_10m": 11.3,
+          "wind_gusts_10m": 31.0,
+          "shortwave_radiation": 216.0,
+          "rain": 0.0
+        },
+        {
+          "temperature_2m": 27.8,
+          "relative_humidity_2m": 76,
+          "dew_point_2m": 23.1,
+          "surface_pressure": 1008.2,
+          "cloud_cover": 100,
+          "cloud_cover_low": 3,
+          "cloud_cover_mid": 100,
+          "cloud_cover_high": 100,
+          "wind_speed_10m": 11.1,
+          "wind_gusts_10m": 25.9,
+          "shortwave_radiation": 320.0,
+          "rain": 0.1
+        },
+        {
+          "temperature_2m": 27.5,
+          "relative_humidity_2m": 77,
+          "dew_point_2m": 23.0,
+          "surface_pressure": 1008.0,
+          "cloud_cover": 100,
+          "cloud_cover_low": 7,
+          "cloud_cover_mid": 100,
+          "cloud_cover_high": 100,
+          "wind_speed_10m": 9.0,
+          "wind_gusts_10m": 25.2,
+          "shortwave_radiation": 242.0,
+          "rain": 0.1
+        },
+        {
+          "temperature_2m": 26.7,
+          "relative_humidity_2m": 81,
+          "dew_point_2m": 23.2,
+          "surface_pressure": 1006.8,
+          "cloud_cover": 100,
+          "cloud_cover_low": 0,
+          "cloud_cover_mid": 96,
+          "cloud_cover_high": 100,
+          "wind_speed_10m": 10.4,
+          "wind_gusts_10m": 21.2,
+          "shortwave_radiation": 129.0,
+          "rain": 0.3
+        }
+      ]
+    },
+    "6": {
+      "time": "2025-09-01T15:00:00",
+      "readings": [
+        {
+          "temperature_2m": 33.5,
+          "relative_humidity_2m": 46,
+          "dew_point_2m": 20.5,
+          "surface_pressure": 1007.8,
+          "cloud_cover": 100,
+          "cloud_cover_low": 0,
+          "cloud_cover_mid": 37,
+          "cloud_cover_high": 100,
+          "wind_speed_10m": 9.0,
+          "wind_gusts_10m": 25.6,
+          "shortwave_radiation": 887.0,
+          "rain": 0.0
+        },
+        {
+          "temperature_2m": 33.6,
+          "relative_humidity_2m": 49,
+          "dew_point_2m": 21.3,
+          "surface_pressure": 1006.9,
+          "cloud_cover": 100,
+          "cloud_cover_low": 4,
+          "cloud_cover_mid": 48,
+          "cloud_cover_high": 100,
+          "wind_speed_10m": 7.1,
+          "wind_gusts_10m": 29.5,
+          "shortwave_radiation": 731.0,
+          "rain": 0.0
+        },
+        {
+          "temperature_2m": 33.6,
+          "relative_humidity_2m": 48,
+          "dew_point_2m": 21.0,
+          "surface_pressure": 1006.2,
+          "cloud_cover": 100,
+          "cloud_cover_low": 10,
+          "cloud_cover_mid": 99,
+          "cloud_cover_high": 100,
+          "wind_speed_10m": 5.6,
+          "wind_gusts_10m": 27.7,
+          "shortwave_radiation": 502.0,
+          "rain": 0.0
+        },
+        {
+          "temperature_2m": 33.5,
+          "relative_humidity_2m": 45,
+          "dew_point_2m": 20.1,
+          "surface_pressure": 1005.5,
+          "cloud_cover": 100,
+          "cloud_cover_low": 10,
+          "cloud_cover_mid": 96,
+          "cloud_cover_high": 100,
+          "wind_speed_10m": 6.5,
+          "wind_gusts_10m": 20.9,
+          "shortwave_radiation": 424.0,
+          "rain": 0.0
+        }
+      ]
+    }
+  }
+}

@@ -6,26 +6,19 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from config import MODEL_FILES, MODEL_LABELS
-from prediction import ModelError, load_comparison_models, load_model, predict_rain
+from prediction import ModelError, load_model, score_comparison
 from weather_prediction import PredictionSnapshot, forecast_period, prediction_class
 
 
 def compare(snapshot: PredictionSnapshot):
     selected = snapshot.risk.model_name
-    predictions, issues = {selected: snapshot.risk}, {}
     try:
         package = load_model()
         if package["model_name"] != selected:
             raise ModelError("The selected model changed. Generate a new forecast before comparing results.")
-        comparisons, issues = load_comparison_models(package)
     except ModelError as exc:
-        return predictions, {name: str(exc) for name in MODEL_FILES if name != selected}
-    for name, model in comparisons.items():
-        try:
-            predictions[name] = predict_rain(model, snapshot.row)
-        except ModelError as exc:
-            issues[name] = str(exc)
-    return predictions, issues
+        return {selected: snapshot.risk}, {name: str(exc) for name in MODEL_FILES if name != selected}
+    return score_comparison(snapshot.row, package, snapshot.risk)
 
 
 def show_cards(predictions, selected, issues) -> None:
@@ -80,16 +73,27 @@ def show_comparison(predictions, selected) -> None:
 
 def main() -> None:
     st.title("Prediction Comparison")
-    snapshot = st.session_state.get("latest_prediction")
-    if snapshot is None:
+    current = st.session_state.get("current_prediction")
+    manual = st.session_state.get("manual_prediction")
+    results = {}
+    if manual is not None:
+        results["Manual prediction"] = manual
+    if current is not None:
+        results["Current weather"] = current
+    if not results:
         st.info("Use Predict Rainfall on the Weather Prediction page to start a comparison.")
         return
+    source = st.radio("Prediction to compare", list(results), horizontal=True) if len(results) > 1 else next(iter(results))
+    snapshot = results[source]
     st.caption(f"{snapshot.location.name} · {snapshot.source} · {forecast_period(snapshot.row.index[0])} · "
                f"Generated {snapshot.generated_at:%H:%M:%S} MYT")
-    if "comparison_result" not in st.session_state:
-        with st.spinner("Comparing the saved models…"):
-            st.session_state.comparison_result = compare(snapshot)
-    predictions, issues = st.session_state.comparison_result
+    if snapshot is manual:
+        predictions, issues = st.session_state.manual_comparison_result
+    else:
+        if "comparison_result" not in st.session_state:
+            with st.spinner("Comparing the saved models…"):
+                st.session_state.comparison_result = compare(snapshot)
+        predictions, issues = st.session_state.comparison_result
     selected = snapshot.risk.model_name
     left, right = st.columns([1, 1.22], gap="medium")
     with left:

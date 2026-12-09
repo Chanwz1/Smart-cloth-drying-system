@@ -40,7 +40,7 @@ def plot_trend(hourly: pd.DataFrame, column: str, title: str, unit: str, color: 
 
 def main() -> None:
     st.title("Weather Trends")
-    prediction = st.session_state.get("latest_prediction")
+    prediction = st.session_state.get("current_prediction")
     preferred = prediction.location if prediction else st.session_state.get("forecast_location", LOCATIONS[0])
     selector, controls = st.columns([2, 1], vertical_alignment="bottom")
     with selector:

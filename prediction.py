@@ -113,3 +113,18 @@ def predict_rain(package: dict, row: pd.DataFrame) -> RainPrediction:
         probability, threshold, probability >= threshold,
         package["model_name"], float(package["rain_threshold_mm"]),
     )
+
+
+def score_comparison(row: pd.DataFrame, selected: dict, risk: RainPrediction) -> tuple[dict, dict[str, str]]:
+    """Score the other fitted pipelines on the identical model input."""
+    predictions = {risk.model_name: risk}
+    try:
+        comparisons, issues = load_comparison_models(selected)
+    except ModelError as exc:
+        return predictions, {name: str(exc) for name in MODEL_FILES if name != risk.model_name}
+    for name, model in comparisons.items():
+        try:
+            predictions[name] = predict_rain(model, row)
+        except ModelError as exc:
+            issues[name] = str(exc)
+    return predictions, issues

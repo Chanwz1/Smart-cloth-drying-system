@@ -4,8 +4,9 @@ A Streamlit prototype for deciding when to dry clothes outdoors in seven Malaysi
 
 ### Dashboard pages
 
-- **Weather Prediction** automatically shows the current forecast for the selected location. **Plan Your Laundry** runs a separate forecast for a date and hourly time slot in Malaysia Time. The app uses the selected hour and the preceding three hours as model inputs. Dates run from 1 January 2015 through six days ahead. Older dates use Open-Meteo's ERA5 archive, recent past dates use its past weather estimates, and future dates use forecast weather. The planner labels the source and reports missing readings.
-- **Prediction Comparison** reuses the latest successful forecast in the current browser session. All four pipelines score the same feature row and use their saved thresholds. The additional pipelines are loaded when this page is opened.
+- **Weather Prediction** automatically shows the current Open-Meteo forecast for the selected location. **Manual Rainfall Prediction** accepts an independent location, date, hourly time, and twelve weather readings. Under **Advanced Weather Inputs**, enter temperature, humidity, total cloud cover, wind speed, surface pressure and rainfall for each of the previous three hours. The app calculates the 31-feature model row, including the engineered features, and runs the four saved pipelines using their saved thresholds. It uses the selected model for the animation.
+- **Load Sample Data** fills the manual form with a record and its three preceding hours from `malaysia_weather_last_v2.csv` for the selected location. `assets/manual_weather_examples.json` contains the dataset ranges and a small four-hour extract for each location. **Reset Inputs** clears the manual draft while keeping the last submitted result available.
+- **Prediction Comparison** lets you switch between the saved manual results and the current weather forecast from the same browser session.
 - **Model Performance** shows the notebook's held-out evaluation, tuned hyperparameters, confusion matrices and validation permutation importance.
 - **Weather Trends** displays 24 hourly readings for temperature, humidity, rain, cloud cover and wind. It can reuse the latest forecast's weather or fetch a different location.
 - **About** explains the forecast horizon, coverage and limitations.

@@ -49,6 +49,9 @@ class DatasetTests(unittest.TestCase):
             self.skipTest("Training CSV is not present")
         fields = [*dict.fromkeys(["location_id", "time", *RAW_COLUMNS, *FEATURES])]
         data = pd.read_csv(path, parse_dates=["time"], usecols=fields)
+        samples = json.loads((ROOT / "assets" / "manual_weather_examples.json").read_text(encoding="utf-8"))
+        for key, (header, _) in HOURLY_FIELDS.items():
+            self.assertEqual(samples["observed_bounds"][key], [data[header].min(), data[header].max()])
         self.assertEqual(set(data.location_id), {location.id for location in LOCATIONS})
         for location_id, group in data.groupby("location_id"):
             with self.subTest(location_id=location_id):
@@ -56,6 +59,10 @@ class DatasetTests(unittest.TestCase):
                 actual = engineer_features(historical, location_id)
                 self.assertEqual(tuple(actual.columns), FEATURES)
                 np.testing.assert_allclose(actual, historical[list(FEATURES)], rtol=0, atol=1e-9, equal_nan=True)
+                example = samples["examples"][str(location_id)]
+                hours = pd.date_range(end=example["time"], periods=4, freq="h")
+                recorded = pd.DataFrame(example["readings"]).rename(columns={key: header for key, (header, _) in HOURLY_FIELDS.items()})
+                np.testing.assert_allclose(recorded[RAW_COLUMNS], historical.loc[hours, RAW_COLUMNS])
 
 
 class WeatherAndModelTests(unittest.TestCase):
@@ -131,6 +138,7 @@ class WeatherAndModelTests(unittest.TestCase):
 class InterfaceTests(unittest.TestCase):
     def setUp(self):
         # Each AppTest instance owns a new Streamlit component registry.
+        sys.modules.pop("manual_prediction", None)
         sys.modules.pop("weather_prediction", None)
         sys.modules.pop("laundry_animation", None)
 
@@ -209,31 +217,44 @@ class InterfaceTests(unittest.TestCase):
             app.run(timeout=20)
             self.assertEqual(score.call_count, 2)
 
-    def test_planner_saves_its_own_result_without_replacing_current_weather(self):
+    def test_manual_samples_score_all_models_and_preserve_current_weather(self):
         now = pd.Timestamp.now(tz=TIMEZONE)
-        selected = now.normalize() + pd.Timedelta(days=1, hours=10)
         current = parse_weather(sample_payload(now), now)
-        full = parse_weather(sample_payload(selected), now, through=selected.floor("h"))
-        with patch("weather_api.fetch_weather", return_value=current) as live, \
-                patch("weather_api._forecast_window", return_value=full) as fetch:
+        with patch("weather_api.fetch_weather", return_value=current) as live:
             app = AppTest.from_file(str(ROOT / "app.py")).run(timeout=20)
             baseline = app.session_state.current_prediction
-            app.date_input[0].set_value(selected.date()).run(timeout=20)
-            self.assertEqual(app.selectbox[1].options, [f"{hour:02d}:00" for hour in range(24)])
-            app.selectbox[1].select(time(10)).run(timeout=20)
-            fetch.assert_not_called()
+            app.button[-1].click().run(timeout=20)
+            self.assertIn("Enter all twelve", app.error[0].value)
+            app.selectbox[1].select(LOCATIONS[2]).run(timeout=20)
             app.button[1].click().run(timeout=20)
+            self.assertEqual(app.date_input[0].value.isoformat(), "2025-09-01")
+            self.assertEqual(app.selectbox[2].value, time(15))
+            self.assertEqual(len(app.number_input), 12)
+            self.assertAlmostEqual(app.number_input[0].value, 31.6)
+            app.number_input[0].set_value(32.0)
+            app.button[-1].click().run(timeout=45)
             self.assertFalse(app.exception)
             self.assertFalse(app.error)
-            snapshot = app.session_state.custom_prediction
-            self.assertEqual(snapshot.selected_at, selected)
-            self.assertEqual(snapshot.row.index[0], selected.floor("h"))
-            self.assertEqual(snapshot.source, FUTURE_SOURCE)
+            snapshot = app.session_state.manual_prediction
+            self.assertEqual(snapshot.selected_at, pd.Timestamp("2025-09-01 15:00", tz=TIMEZONE))
+            self.assertEqual(snapshot.location, LOCATIONS[2])
+            self.assertEqual(tuple(snapshot.row.columns), FEATURES)
+            self.assertEqual(snapshot.row.iloc[0][RAW_COLUMNS[0]], 32.0)
+            self.assertAlmostEqual(snapshot.row.iloc[0]["dew_point_depression"], 6.7)
+            predictions, issues = app.session_state.manual_comparison_result
+            self.assertEqual(set(predictions), set(MODEL_FILES))
+            self.assertEqual(issues, {})
             self.assertIs(app.session_state.current_prediction, baseline)
-            self.assertIs(app.session_state.latest_prediction, snapshot)
             self.assertEqual(len(self.scenes(app)), 2)
+            app.button[2].click().run(timeout=20)
+            self.assertTrue(all(field.value is None for field in app.number_input))
+            self.assertIs(app.session_state.manual_prediction, snapshot)
+            with patch("prediction.load_comparison_models", side_effect=AssertionError("The saved manual scores should be reused")):
+                self.navigate(app, "prediction-comparison")
+            self.assertFalse(app.exception)
+            self.assertEqual(len(app.dataframe[0].value), 4)
+            self.assertEqual(app.radio[0].value, "Manual prediction")
             live.assert_called_once()
-            self.assertEqual(fetch.call_count, 1)
 
     def test_historical_performance_page(self):
         app = AppTest.from_file(str(ROOT / "model_performance.py")).run(timeout=20)
@@ -252,6 +273,7 @@ class InterfaceTests(unittest.TestCase):
                 self.assertIn("model file missing", app.error[0].value)
                 self.assertTrue(any("live-temperature" in item.proto.body for item in app.get("html")))
         with patch("weather_api.fetch_weather", fetch):
+            sys.modules.pop("manual_prediction", None)
             sys.modules.pop("weather_prediction", None)
             sys.modules.pop("laundry_animation", None)
             app = AppTest.from_file(str(ROOT / "app.py")).run(timeout=20)
