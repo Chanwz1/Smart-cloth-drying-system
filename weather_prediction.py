@@ -120,7 +120,8 @@ def scene_for(snapshot: PredictionSnapshot | None, *, reported_rain: str | None 
 def show_overview(location: Location, timestamp: pd.Timestamp, values: dict, condition: tuple[str, str],
                   snapshot: PredictionSnapshot | None, scene: str, *, rainfall: float | None = None,
                   rain_label: str, note: str | None = None, error: str | None = None,
-                  result_note: str | None = None, live: bool = False) -> None:
+                  result_note: str | None = None, live: bool = False,
+                  recommendation: tuple[str, str] | None = None) -> None:
     detail, illustration = st.columns([1, 2.05], gap="medium", vertical_alignment="center")
     with detail:
         label, icon = condition
@@ -139,7 +140,7 @@ def show_overview(location: Location, timestamp: pd.Timestamp, values: dict, con
                 st.caption(result_note)
             show_risk(snapshot)
     with illustration:
-        show_recommendation(scene, timestamp, live=live)
+        show_recommendation(scene, timestamp, live=live, text=recommendation)
     show_weather_strip(values, rainfall, rain_label)
 
 

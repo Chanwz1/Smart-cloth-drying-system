@@ -36,10 +36,13 @@ def time_of_day(timestamp: datetime) -> str:
     return next(period for start, period in PERIOD_STARTS if hour >= start)
 
 
-def show_recommendation(state: str, timestamp: datetime, *, live: bool = False) -> None:
+def show_recommendation(state: str, timestamp: datetime, *, live: bool = False,
+                        text: tuple[str, str] | None = None) -> None:
     data = {
         "state": state, "message": MESSAGES[state], "period": time_of_day(timestamp),
     }
+    if text is not None:
+        data.update(message=text[0], description=text[1])
     if live:
         data.update(timezone=TIMEZONE, periodStarts=PERIOD_STARTS)
     _scene(key="laundry-recommendation", data=data)

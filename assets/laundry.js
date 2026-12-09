@@ -53,7 +53,7 @@ function applyRecommendation(scene, data) {
     const heading = scene.querySelector("h2");
     if (heading.textContent !== data.message) heading.textContent = data.message;
     const caption = scene.querySelector(".laundry-context");
-    const description = context[data.state] ?? "";
+    const description = data.description ?? context[data.state] ?? "";
     if (caption.textContent !== description) caption.textContent = description;
     scene.dataset.state = data.state;
     const weather = { warning_transition: "storm", currently_raining: "rain", entered_rain: "rain" }[data.state] ?? "dry";

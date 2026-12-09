@@ -22,6 +22,7 @@ class ManualWeather:
     source: str = ""
     message: str = ""
     unavailable: bool = False
+    rain_now: bool = False
 
 
 def selection_period(selected: pd.Timestamp | None, now: pd.Timestamp) -> str:
@@ -71,13 +72,13 @@ def load_weather(location: Location, selected: pd.Timestamp | None, now: pd.Time
     if period == "undated":
         return ManualWeather(message="Select a date and time to load weather or enter a scenario.")
     if period == "future":
-        return ManualWeather(message="Future date selected. Please enter your expected weather conditions.")
+        return ManualWeather(message="Enter your expected weather conditions for the selected time.")
 
     historical = period == "historical"
     if historical:
         readings = dataset_window(location, selected)
         if readings is not None:
-            return ManualWeather(readings, "Historical dataset CSV", "Historical weather data loaded successfully.")
+            return ManualWeather(readings, "Historical dataset CSV", "Historical weather data — Read only.")
     try:
         if historical:
             weather, source = weather_api.fetch_historical_weather(location, selected, now)
@@ -88,8 +89,8 @@ def load_weather(location: Location, selected: pd.Timestamp | None, now: pd.Time
         readings = None
 
     if readings is not None:
-        message = "Historical weather data loaded successfully." if historical else "Current weather loaded from Open-Meteo."
-        return ManualWeather(readings, source, message)
+        message = "Historical weather data — Read only." if historical else "Current weather data — Read only."
+        return ManualWeather(readings, source, message, rain_now=not historical and weather.reports_rain)
     label = "Historical weather" if historical else "Current weather"
-    return ManualWeather(message=f"{label} is unavailable for this hour or its three preceding hours. Enter the readings manually or load a sample.",
+    return ManualWeather(message=f"{label} is unavailable for this hour or its three preceding hours. Choose another hour or use Reset Inputs to try again.",
                          unavailable=True)

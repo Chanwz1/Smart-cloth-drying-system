@@ -49,9 +49,11 @@ class DatasetTests(unittest.TestCase):
             self.skipTest("Training CSV is not present")
         fields = [*dict.fromkeys(["location_id", "time", *RAW_COLUMNS, *FEATURES])]
         data = pd.read_csv(path, parse_dates=["time"], usecols=fields)
-        samples = json.loads((ROOT / "assets" / "manual_weather_examples.json").read_text(encoding="utf-8"))
+        from manual_weather import exact_window
+
+        bounds = json.loads((ROOT / "assets" / "manual_weather_bounds.json").read_text(encoding="utf-8"))
         for key, (header, _) in HOURLY_FIELDS.items():
-            self.assertEqual(samples["observed_bounds"][key], [data[header].min(), data[header].max()])
+            self.assertEqual(bounds[key], [data[header].min(), data[header].max()])
         self.assertEqual(set(data.location_id), {location.id for location in LOCATIONS})
         for location_id, group in data.groupby("location_id"):
             with self.subTest(location_id=location_id):
@@ -59,10 +61,13 @@ class DatasetTests(unittest.TestCase):
                 actual = engineer_features(historical, location_id)
                 self.assertEqual(tuple(actual.columns), FEATURES)
                 np.testing.assert_allclose(actual, historical[list(FEATURES)], rtol=0, atol=1e-9, equal_nan=True)
-                example = samples["examples"][str(location_id)]
-                hours = pd.date_range(end=example["time"], periods=4, freq="h")
-                recorded = pd.DataFrame(example["readings"]).rename(columns={key: header for key, (header, _) in HOURLY_FIELDS.items()})
-                np.testing.assert_allclose(recorded[RAW_COLUMNS], historical.loc[hours, RAW_COLUMNS])
+                selected = pd.Timestamp("2025-09-01 15:00")
+                hours = pd.date_range(end=selected, periods=4, freq="h")
+                records = exact_window(historical, selected)
+                self.assertEqual([len(record) for record in records], [6, 6, 6, 12])
+                for hour, record in zip(hours, records):
+                    for key, value in record.items():
+                        self.assertEqual(value, historical.loc[hour, HOURLY_FIELDS[key][0]])
 
 
 class WeatherAndModelTests(unittest.TestCase):
@@ -239,7 +244,9 @@ class InterfaceTests(unittest.TestCase):
             app.run(timeout=20)
             self.assertEqual(score.call_count, 2)
 
-    def test_manual_samples_score_all_models_and_preserve_current_weather(self):
+    def test_future_manual_inputs_score_all_models_and_reset_only_manual_result(self):
+        from manual_weather import HISTORY_FIELDS, exact_window
+
         now = pd.Timestamp.now(tz=TIMEZONE)
         current = parse_weather(sample_payload(now), now)
         with patch("weather_api.fetch_weather", return_value=current) as live:
@@ -256,16 +263,27 @@ class InterfaceTests(unittest.TestCase):
             app.date_input[0].set_value(chosen_date).run(timeout=20)
             app.selectbox[1].select(chosen_time).run(timeout=20)
             self.assertTrue(app.button[-1].proto.disabled)
-            self.assertTrue(any("Future date selected" in caption.value for caption in app.caption))
-            for _ in range(2):
-                app.button[0].click().run(timeout=20)
-                self.assertEqual(app.selectbox[0].value, LOCATIONS[2])
-                self.assertEqual(app.date_input[0].value, chosen_date)
-                self.assertEqual(app.selectbox[1].value, chosen_time)
-                self.assertTrue(any("Sample weather conditions" in caption.value for caption in app.caption))
+            self.assertEqual([button.label for button in app.button], ["Reset Inputs", "Predict Rainfall"])
+            self.assertIn("Enter your expected weather conditions for the selected time.", [caption.value for caption in app.caption])
             self.assertEqual(len(app.number_input), 12)
-            self.assertAlmostEqual(app.number_input[0].value, 31.6)
-            app.number_input[0].set_value(32.0)
+            self.assertTrue(all(field.value is None and not field.proto.disabled for field in app.number_input))
+            earlier = exact_window(current.hourly, now.floor("h"))[:3]
+            values = {key: float(current.hourly.iloc[-1][header]) for key, (header, _) in HOURLY_FIELDS.items()}
+            values.update(temperature_2m=32.0, dew_point_2m=25.3, rain=0.0)
+            for field in app.number_input:
+                field.set_value(values[field.key.rsplit("-", 1)[-1]])
+            app.run(timeout=20)
+            self.assertTrue(app.button[-1].proto.disabled)
+            editor_key = f"manual-history-{app.session_state.manual_revision}"
+            grid_edits = {
+                "edited_rows": {i: {key: record[key] for key in HISTORY_FIELDS} for i, record in enumerate(earlier)},
+                "added_rows": [], "deleted_rows": [],
+            }
+            app.session_state[editor_key] = grid_edits
+            app.run(timeout=20)
+            self.assertFalse(app.button[-1].proto.disabled)
+            # AppTest does not include editable table state in its widget events.
+            app.session_state[editor_key] = grid_edits
             app.button[-1].click().run(timeout=45)
             self.assertFalse(app.exception)
             self.assertFalse(app.error)
@@ -279,32 +297,35 @@ class InterfaceTests(unittest.TestCase):
             self.assertAlmostEqual(snapshot.row.iloc[0]["month_cos"], 0.0)
             self.assertEqual(snapshot.row.iloc[0][RAW_COLUMNS[0]], 32.0)
             self.assertAlmostEqual(snapshot.row.iloc[0]["dew_point_depression"], 6.7)
-            sample_history = app.session_state.manual_weather.readings[:3]
-            self.assertAlmostEqual(snapshot.row.iloc[0]["temperature_change_3h"], 32.0 - sample_history[0]["temperature_2m"])
-            self.assertAlmostEqual(snapshot.row.iloc[0]["rain_sum_previous_3h"], sum(reading["rain"] for reading in sample_history))
+            self.assertAlmostEqual(snapshot.row.iloc[0]["temperature_change_3h"], 32.0 - earlier[0]["temperature_2m"])
+            self.assertAlmostEqual(snapshot.row.iloc[0]["rain_sum_previous_3h"], sum(reading["rain"] for reading in earlier))
             predictions, issues = app.session_state.manual_comparison_result
             self.assertEqual(set(predictions), set(MODEL_FILES))
             self.assertEqual(issues, {})
             self.assertIs(app.session_state.current_prediction, baseline)
-            self.assertEqual(json.loads(self.scenes(app)[0].proto.json)["period"], "night")
-            app.selectbox[1].select(time(6)).run(timeout=20)
-            scene = json.loads(self.scenes(app)[0].proto.json)
-            self.assertEqual((scene["period"], scene["state"]), ("morning", "waiting"))
+            result_scene = json.loads(self.scenes(app)[0].proto.json)
+            self.assertEqual(result_scene["period"], "night")
+            self.assertIn("night scenario", result_scene["description"])
+            self.assertEqual(result_scene["state"], "warning_transition" if snapshot.risk.high_risk else "outside_safe")
+            self.navigate(app, "prediction-comparison")
+            self.assertEqual(len(app.dataframe[0].value), 4)
+            self.assertEqual(app.radio[0].value, "Manual prediction")
             self.navigate(app, "main")
             self.assertFalse(app.number_input)
             self.navigate(app, "manual-prediction")
-            self.assertIsNone(app.number_input[0].value)
-            app.button[1].click().run(timeout=20)
+            self.assertEqual(app.number_input[0].value, 32.0)
+            app.button[0].click().run(timeout=20)
             self.assertTrue(all(field.value is None for field in app.number_input))
             self.assertEqual(app.date_input[0].value, chosen_date)
-            self.assertEqual(app.selectbox[1].value, time(6))
+            self.assertEqual(app.selectbox[1].value, chosen_time)
+            self.assertEqual(app.selectbox[0].value, LOCATIONS[2])
             self.assertTrue(app.button[-1].proto.disabled)
-            self.assertIs(app.session_state.manual_prediction, snapshot)
-            with patch("prediction.load_comparison_models", side_effect=AssertionError("The saved manual scores should be reused")):
-                self.navigate(app, "prediction-comparison")
+            self.assertNotIn("manual_prediction", app.session_state)
+            self.assertNotIn("manual_comparison_result", app.session_state)
+            self.assertIs(app.session_state.current_prediction, baseline)
+            self.navigate(app, "prediction-comparison")
             self.assertFalse(app.exception)
-            self.assertEqual(len(app.dataframe[0].value), 4)
-            self.assertEqual(app.radio[0].value, "Manual prediction")
+            self.assertFalse(app.radio)
             self.assertTrue(all(call.args[1] == now.floor("h") for call in live.call_args_list))
 
     def test_manual_weather_refreshes_for_selection_and_requires_complete_inputs(self):
@@ -322,15 +343,23 @@ class InterfaceTests(unittest.TestCase):
             app = AppTest.from_file(str(ROOT / "app.py")).run(timeout=20)
             self.navigate(app, "manual-prediction")
             self.assertEqual(app.number_input[0].value, 27)
+            self.assertTrue(all(field.proto.disabled for field in app.number_input))
+            self.assertIn("Current weather data — Read only.", " ".join(caption.value for caption in app.caption))
             app.date_input[0].set_value(date(2025, 9, 1)).run(timeout=20)
             app.selectbox[1].select(time(15)).run(timeout=20)
             self.assertEqual(app.number_input[0].value, 31.5)
-            self.assertIn("Historical weather data loaded successfully.", [caption.value for caption in app.caption])
-            app.number_input[0].set_value(32.0).run(timeout=20)
-            self.assertEqual(app.number_input[0].value, 32.0)
+            self.assertIn("Historical weather data — Read only.", " ".join(caption.value for caption in app.caption))
+            self.assertTrue(all(field.proto.disabled for field in app.number_input))
             app.selectbox[0].select(LOCATIONS[2]).run(timeout=20)
             self.assertEqual(app.number_input[0].value, 31.6)
             archive.assert_not_called()
+            app.button[-1].click().run(timeout=30)
+            self.assertEqual(app.session_state.manual_prediction.row.iloc[0][RAW_COLUMNS[0]], 31.6)
+            app.button[0].click().run(timeout=20)
+            self.assertEqual(app.number_input[0].value, 31.6)
+            self.assertEqual(app.date_input[0].value, date(2025, 9, 1))
+            self.assertEqual(app.selectbox[1].value, time(15))
+            self.assertNotIn("manual_prediction", app.session_state)
 
             app.date_input[0].set_value(date(2014, 12, 31)).run(timeout=20)
             self.assertEqual(archive.call_args.args[1], pd.Timestamp("2014-12-31 15:00", tz=TIMEZONE))
@@ -338,6 +367,7 @@ class InterfaceTests(unittest.TestCase):
             self.assertIn(ARCHIVE_SOURCE, [caption.value for caption in app.caption])
             app.selectbox[1].select(time(7)).run(timeout=20)
             self.assertTrue(all(field.value is None for field in app.number_input))
+            self.assertTrue(all(field.proto.disabled for field in app.number_input))
             self.assertIn("Historical weather is unavailable", app.warning[0].value)
             self.assertTrue(app.button[-1].proto.disabled)
 
@@ -345,14 +375,11 @@ class InterfaceTests(unittest.TestCase):
             app.selectbox[1].select(future.time()).run(timeout=20)
             app.date_input[0].set_value(future.date()).run(timeout=20)
             self.assertTrue(all(field.value is None for field in app.number_input))
+            self.assertTrue(all(not field.proto.disabled for field in app.number_input))
             self.assertTrue(app.dataframe[0].value.isna().all(axis=None))
             for field in app.number_input:
                 field.set_value(field.min)
             app.run(timeout=20)
-            self.assertTrue(app.button[-1].proto.disabled)
-            app.button[0].click().run(timeout=20)
-            self.assertFalse(app.button[-1].proto.disabled)
-            app.number_input[0].set_value(None).run(timeout=20)
             self.assertTrue(app.button[-1].proto.disabled)
             self.assertTrue(all(call.args[1] <= now.floor("h") for call in live.call_args_list))
 

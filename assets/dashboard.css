@@ -41,6 +41,11 @@
 [data-testid="stWidgetLabel"]:is([disabled], [aria-disabled="true"]),
 [data-testid="stApp"] :is(input, textarea):disabled { color: var(--input-muted); }
 [data-testid="stApp"] :is(input, textarea)::placeholder { color: var(--input-muted); opacity: 1; }
+.st-key-manual-weather [data-testid="stNumberInput"] input:disabled {
+  color: var(--input-text);
+  -webkit-text-fill-color: var(--input-text);
+  opacity: 1;
+}
 :is([data-testid="stDateInputField"], [data-testid="stTimeInputTimeDisplay"]) [data-placeholder] { color: var(--input-muted); }
 :is([data-testid="stSelectbox"], [data-testid="stMultiSelect"], [data-testid="stNumberInput"],
     [data-testid="stDateInput"], [data-testid="stTimeInput"]) button:not(:disabled) { color: var(--input-text); }
