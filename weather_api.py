@@ -149,6 +149,17 @@ def selectable_dates(today: date) -> tuple[date, date]:
     return FIRST_WEATHER_DATE, today + timedelta(days=FORECAST_DAYS - 1)
 
 
+def fetch_historical_weather(location: Location, selected: pd.Timestamp, now: pd.Timestamp) -> tuple[Weather, str]:
+    """Load past weather through the selected hour, using recent estimates or ERA5."""
+    if selected >= now.floor("h"):
+        raise WeatherError("Historical weather requires an hour before the current weather period.")
+    if selected.date() < now.date() - timedelta(days=RECENT_DAYS):
+        weather, source = _archive_day(location, selected.date()), ARCHIVE_SOURCE
+    else:
+        weather, source = _forecast_window(location, now.floor("h")), RECENT_SOURCE
+    return replace(weather, hourly=weather.hourly.loc[:selected]), source
+
+
 def fetch_selected_weather(location: Location, selected: pd.Timestamp, now: pd.Timestamp) -> tuple[Weather, str]:
     """Return the selected hour and earlier source readings without later data."""
     anchor, current_hour = selected.floor("h"), now.floor("h")
@@ -157,11 +168,10 @@ def fetch_selected_weather(location: Location, selected: pd.Timestamp, now: pd.T
         raise WeatherError(f"Select a date from {first:%d %b %Y} to {last:%d %b %Y}.")
     if anchor == current_hour:
         weather, source = fetch_weather(location, current_hour), CURRENT_SOURCE
-    elif anchor.date() < now.date() - timedelta(days=RECENT_DAYS):
-        weather, source = _archive_day(location, anchor.date()), ARCHIVE_SOURCE
+    elif anchor < current_hour:
+        weather, source = fetch_historical_weather(location, anchor, now)
     else:
-        weather = _forecast_window(location, current_hour)
-        source = FUTURE_SOURCE if anchor > current_hour else RECENT_SOURCE
+        weather, source = _forecast_window(location, current_hour), FUTURE_SOURCE
 
     hourly = weather.hourly.loc[:anchor]
     if anchor not in hourly.index:
