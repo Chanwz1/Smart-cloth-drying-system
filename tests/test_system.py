@@ -4,7 +4,7 @@ import json
 import os
 import sys
 import unittest
-from datetime import time
+from datetime import date, time
 from unittest.mock import Mock, patch
 
 import numpy as np
@@ -245,9 +245,15 @@ class InterfaceTests(unittest.TestCase):
             app.button[-1].click().run(timeout=20)
             self.assertIn("Enter all twelve", app.error[0].value)
             app.selectbox[0].select(LOCATIONS[2]).run(timeout=20)
-            app.button[0].click().run(timeout=20)
-            self.assertEqual(app.date_input[0].value.isoformat(), "2025-09-01")
-            self.assertEqual(app.selectbox[1].value, time(15))
+            chosen_date, chosen_time = date(2025, 4, 15), time(22)
+            app.date_input[0].set_value(chosen_date).run(timeout=20)
+            app.selectbox[1].select(chosen_time).run(timeout=20)
+            for _ in range(2):
+                app.button[0].click().run(timeout=20)
+                self.assertEqual(app.selectbox[0].value, LOCATIONS[2])
+                self.assertEqual(app.date_input[0].value, chosen_date)
+                self.assertEqual(app.selectbox[1].value, chosen_time)
+                self.assertTrue(any("Sample weather conditions" in caption.value for caption in app.caption))
             self.assertEqual(len(app.number_input), 12)
             self.assertAlmostEqual(app.number_input[0].value, 31.6)
             app.number_input[0].set_value(32.0)
@@ -255,25 +261,34 @@ class InterfaceTests(unittest.TestCase):
             self.assertFalse(app.exception)
             self.assertFalse(app.error)
             snapshot = app.session_state.manual_prediction
-            self.assertEqual(snapshot.selected_at, pd.Timestamp("2025-09-01 15:00", tz=TIMEZONE))
+            self.assertEqual(snapshot.selected_at, pd.Timestamp("2025-04-15 22:00", tz=TIMEZONE))
             self.assertEqual(snapshot.location, LOCATIONS[2])
             self.assertEqual(tuple(snapshot.row.columns), FEATURES)
+            self.assertEqual(snapshot.row.index[0], snapshot.selected_at)
+            self.assertEqual(snapshot.row.iloc[0]["location_id"], LOCATIONS[2].id)
+            self.assertAlmostEqual(snapshot.row.iloc[0]["month_sin"], 1.0)
+            self.assertAlmostEqual(snapshot.row.iloc[0]["month_cos"], 0.0)
             self.assertEqual(snapshot.row.iloc[0][RAW_COLUMNS[0]], 32.0)
             self.assertAlmostEqual(snapshot.row.iloc[0]["dew_point_depression"], 6.7)
+            sample_history = app.session_state.manual_sample["readings"][:3]
+            self.assertAlmostEqual(snapshot.row.iloc[0]["temperature_change_3h"], 32.0 - sample_history[0]["temperature_2m"])
+            self.assertAlmostEqual(snapshot.row.iloc[0]["rain_sum_previous_3h"], sum(reading["rain"] for reading in sample_history))
             predictions, issues = app.session_state.manual_comparison_result
             self.assertEqual(set(predictions), set(MODEL_FILES))
             self.assertEqual(issues, {})
             self.assertIs(app.session_state.current_prediction, baseline)
-            self.assertEqual(json.loads(self.scenes(app)[0].proto.json)["period"], "afternoon")
-            app.selectbox[1].select(time(22)).run(timeout=20)
+            self.assertEqual(json.loads(self.scenes(app)[0].proto.json)["period"], "night")
+            app.selectbox[1].select(time(6)).run(timeout=20)
             scene = json.loads(self.scenes(app)[0].proto.json)
-            self.assertEqual((scene["period"], scene["state"]), ("night", "waiting"))
+            self.assertEqual((scene["period"], scene["state"]), ("morning", "waiting"))
             self.navigate(app, "main")
             self.assertFalse(app.number_input)
             self.navigate(app, "manual-prediction")
             self.assertEqual(app.number_input[0].value, 32.0)
             app.button[1].click().run(timeout=20)
             self.assertTrue(all(field.value is None for field in app.number_input))
+            self.assertEqual(app.date_input[0].value, now.date())
+            self.assertEqual(app.selectbox[1].value, now.floor("h").time())
             self.assertIs(app.session_state.manual_prediction, snapshot)
             with patch("prediction.load_comparison_models", side_effect=AssertionError("The saved manual scores should be reused")):
                 self.navigate(app, "prediction-comparison")

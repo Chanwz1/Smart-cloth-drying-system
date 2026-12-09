@@ -69,8 +69,6 @@ def load_sample(examples: dict, default: Location) -> None:
     st.session_state.pop("manual_draft", None)
     st.session_state.manual_form_defaults = sample
     st.session_state.manual_sample_label = f"{location.name} · {timestamp:%d %b %Y, %H:%M} MYT"
-    st.session_state.manual_selected_date = timestamp.date()
-    st.session_state.manual_selected_hour = timestamp.time()
     st.session_state.manual_revision = st.session_state.get("manual_revision", 0) + 1
 
 
@@ -81,6 +79,7 @@ def reset_inputs(now: pd.Timestamp) -> None:
     st.session_state.manual_form_defaults = None
     st.session_state.manual_selected_date = now.date()
     st.session_state.manual_selected_hour = now.floor("h").time()
+    st.session_state.manual_datetime_revision = st.session_state.get("manual_datetime_revision", 0) + 1
     st.session_state.manual_revision = st.session_state.get("manual_revision", 0) + 1
 
 
@@ -122,6 +121,7 @@ def submit_prediction(location: Location, selected_at: pd.Timestamp, readings: d
     )
     st.session_state.manual_comparison_result = (predictions, issues)
     st.session_state.manual_result_readings = readings
+    st.session_state.manual_result_sample = st.session_state.get("manual_sample_label")
 
 
 def main() -> None:
@@ -139,6 +139,7 @@ def main() -> None:
             return
 
         revision = st.session_state.get("manual_revision", 0)
+        datetime_revision = st.session_state.get("manual_datetime_revision", 0)
         if "manual-location" not in st.session_state:
             st.session_state.manual_form_defaults = st.session_state.get("manual_draft", st.session_state.get("manual_sample"))
         location_column, date_column, time_column = st.columns(3)
@@ -148,27 +149,29 @@ def main() -> None:
                                     format_func=lambda item: item.name, key="manual-location")
             st.session_state.manual_selected_location = location
         with date_column:
-            day = st.date_input("Date", value=st.session_state.get("manual_selected_date", now.date()),
-                                format="DD/MM/YYYY", key=f"manual-date-{revision}")
+            initial_date = st.session_state.get("manual_selected_date", now.date())
+            day = st.date_input("Date", value=initial_date, format="DD/MM/YYYY", key=f"manual-date-{datetime_revision}")
             st.session_state.manual_selected_date = day
         with time_column:
             default_hour = st.session_state.get("manual_selected_hour", now.floor("h").time())
             hour = st.selectbox("Time (MYT)", HOURS, index=HOURS.index(default_hour),
-                                format_func=lambda slot: f"{slot:%H:%M}", key=f"manual-hour-{revision}")
+                                format_func=lambda slot: f"{slot:%H:%M}", key=f"manual-hour-{datetime_revision}")
             st.session_state.manual_selected_hour = hour
 
-        overview = st.container()
         selected_at = pd.Timestamp(datetime.combine(day, hour), tz=TIMEZONE) if day else None
-        sample_button, reset_button, _ = st.columns([1, 1, 1.5])
-        with sample_button:
-            st.button("Load Sample Data", on_click=load_sample, args=(examples, default), width="stretch")
-        with reset_button:
-            st.button("Reset Inputs", on_click=reset_inputs, args=(now,), width="stretch")
-        if st.session_state.get("manual_sample") is not None:
-            st.caption(f"Loaded dataset example · {st.session_state.manual_sample_label}. All readings are editable.")
-
         defaults = st.session_state.get("manual_form_defaults")
-        with st.form("manual-rainfall", border=False):
+        with st.form("manual-rainfall", border=False, enter_to_submit=False):
+            sample_button, reset_button, predict_button = st.columns(3)
+            with sample_button:
+                st.form_submit_button("Load Sample Data", on_click=load_sample, args=(examples, default), width="stretch")
+            with reset_button:
+                st.form_submit_button("Reset Inputs", on_click=reset_inputs, args=(now,), width="stretch")
+            with predict_button:
+                submitted = st.form_submit_button("Predict Rainfall", type="primary", width="stretch", disabled=selected_at is None)
+            if sample_label := st.session_state.get("manual_sample_label"):
+                st.caption(f"Sample weather conditions · {sample_label} and the three preceding hours in the dataset. "
+                           "Use these editable readings to test your selected scenario.")
+            overview = st.container()
             readings = weather_fields(bounds, defaults, revision)
             with st.expander("Advanced Weather Inputs"):
                 st.caption("Enter the three consecutive hours before the selected time, oldest first. "
@@ -176,7 +179,6 @@ def main() -> None:
                 previous = previous_weather_fields(bounds, defaults, revision)
                 st.caption("Rainfall features use the preceding hours. Rainfall entered for the selected hour is recorded separately.")
                 derived = st.empty()
-            submitted = st.form_submit_button("Predict Rainfall", type="primary", disabled=selected_at is None)
 
         error = None
         if submitted:
@@ -192,13 +194,15 @@ def main() -> None:
         values = st.session_state.manual_result_readings if result else {}
         rainfall = values.get("rain")
         reports_rain = rainfall is not None and rainfall > 0
+        result_sample = st.session_state.get("manual_result_sample") if result else None
         with overview:
             show_overview(
                 location, selected_at if selected_at is not None else now, values,
                 ("Rain in entered readings", "🌧") if reports_rain else ("Manual weather readings", "✎"),
                 result, scene_for(result, reported_rain="entered_rain" if reports_rain else None, empty="waiting"),
                 rainfall=rainfall, rain_label="Entered rainfall · 1 hour", error=error,
-                note="Weather from the last submission" if result else None,
+                note=f"Based on submitted sample weather · {result_sample}" if result_sample
+                else "Weather from the last submission" if result else None,
             )
             if saved:
                 st.page_link("prediction_comparison.py", label="Compare model results", icon=":material/compare:")
