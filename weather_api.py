@@ -1,6 +1,7 @@
 """Fetch and validate current and hourly Open-Meteo weather data."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import date, timedelta
 from math import isfinite
 
 import pandas as pd
@@ -11,6 +12,15 @@ from config import (
     CURRENT_FIELDS, FORECAST_URL, HISTORY_HOURS, HOURLY_FIELDS, TIMEZONE,
     WEATHER_CACHE_SECONDS, Location,
 )
+
+ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
+FIRST_WEATHER_DATE = date(2015, 1, 1)
+FORECAST_DAYS = 7
+RECENT_DAYS = 7
+CURRENT_SOURCE = "Current weather · Open-Meteo"
+RECENT_SOURCE = "Historical · Open-Meteo past weather estimates"
+ARCHIVE_SOURCE = "Historical · Open-Meteo ERA5 archive"
+FUTURE_SOURCE = "Future forecast · Open-Meteo"
 
 
 class WeatherError(RuntimeError):
@@ -43,7 +53,7 @@ def _number(value) -> float | None:
     return number if isfinite(number) else None
 
 
-def parse_weather(payload: dict, fetched_at: pd.Timestamp) -> Weather:
+def parse_weather(payload: dict, fetched_at: pd.Timestamp, *, through: pd.Timestamp | None = None) -> Weather:
     """Convert the API response to local timestamps and CSV column names."""
     try:
         if payload["utc_offset_seconds"] != 8 * 3600:
@@ -63,7 +73,8 @@ def parse_weather(payload: dict, fetched_at: pd.Timestamp) -> Weather:
     except (AttributeError, KeyError, TypeError, ValueError) as exc:
         raise WeatherError("Open-Meteo returned unexpected hourly data or units.") from exc
 
-    frame = frame.loc[frame.index <= fetched_at.floor("h")]
+    cutoff = fetched_at.floor("h") if through is None else through
+    frame = frame.loc[frame.index <= cutoff]
     if frame.empty or frame.isna().all().all():
         raise WeatherError("Open-Meteo returned no usable recent hourly weather.")
 
@@ -80,16 +91,14 @@ def parse_weather(payload: dict, fetched_at: pd.Timestamp) -> Weather:
     readings = {
         key: _number(current.get(key))
         for key, unit in CURRENT_FIELDS.items()
-        if current_at is not None and (key == "is_day" or current_units.get(key) == unit)
+        if current_at is not None and (key == "is_day" or str(current_units.get(key)).lower() == unit.lower())
     }
     interval = _number(current.get("interval"))
     interval_minutes = int(interval / 60) if interval and interval >= 60 else None
     return Weather(frame, readings, current_at, interval_minutes, fetched_at)
 
 
-@st.cache_data(ttl=WEATHER_CACHE_SECONDS, max_entries=14, show_spinner=False)
-def fetch_weather(location: Location, cache_hour: pd.Timestamp) -> Weather:
-    # The hour is part of the cache key so an old snapshot does not cross into a new hour.
+def _request_weather(location: Location, url: str, window: dict, *, through: pd.Timestamp | None = None) -> Weather:
     params = {
         "latitude": location.latitude,
         "longitude": location.longitude,
@@ -97,17 +106,64 @@ def fetch_weather(location: Location, cache_hour: pd.Timestamp) -> Weather:
         "temperature_unit": "celsius",
         "wind_speed_unit": "kmh",
         "precipitation_unit": "mm",
-        "current": ",".join(CURRENT_FIELDS),
         "hourly": ",".join(HOURLY_FIELDS),
-        "past_hours": HISTORY_HOURS,
-        "forecast_hours": 1,
+        **window,
     }
     try:
-        response = requests.get(FORECAST_URL, params=params, timeout=(5, 15))
+        response = requests.get(url, params=params, timeout=(5, 15))
         response.raise_for_status()
         payload = response.json()
     except requests.Timeout as exc:
-        raise WeatherError("Open-Meteo took too long to respond. Refresh to try again.") from exc
+        raise WeatherError("Open-Meteo took too long to respond. Try again.") from exc
     except (requests.RequestException, ValueError) as exc:
-        raise WeatherError("Could not load Open-Meteo weather. Refresh to try again.") from exc
-    return parse_weather(payload, pd.Timestamp.now(tz=TIMEZONE))
+        raise WeatherError("Could not load Open-Meteo weather for the requested time. Try again.") from exc
+    return parse_weather(payload, pd.Timestamp.now(tz=TIMEZONE), through=through)
+
+
+@st.cache_data(ttl=WEATHER_CACHE_SECONDS, max_entries=14, show_spinner=False)
+def fetch_weather(location: Location, cache_hour: pd.Timestamp) -> Weather:
+    # The hour in the cache key prevents a snapshot crossing into a new hour.
+    return _request_weather(location, FORECAST_URL, {
+        "current": ",".join(CURRENT_FIELDS), "past_hours": HISTORY_HOURS, "forecast_hours": 1,
+    })
+
+
+@st.cache_data(ttl=WEATHER_CACHE_SECONDS, max_entries=14, show_spinner=False)
+def _forecast_window(location: Location, cache_hour: pd.Timestamp) -> Weather:
+    # One additional past day supplies the lag window at the recent/archive boundary.
+    end = cache_hour.normalize() + pd.Timedelta(days=FORECAST_DAYS - 1, hours=23)
+    return _request_weather(location, FORECAST_URL, {
+        "past_days": RECENT_DAYS + 1, "forecast_days": FORECAST_DAYS,
+    }, through=end)
+
+
+@st.cache_data(ttl=86400, max_entries=48, show_spinner=False)
+def _archive_day(location: Location, day: date) -> Weather:
+    end = pd.Timestamp(day, tz=TIMEZONE) + pd.Timedelta(hours=23)
+    return _request_weather(location, ARCHIVE_URL, {
+        "start_date": (day - timedelta(days=1)).isoformat(), "end_date": day.isoformat(), "models": "era5",
+    }, through=end)
+
+
+def selectable_dates(today: date) -> tuple[date, date]:
+    return FIRST_WEATHER_DATE, today + timedelta(days=FORECAST_DAYS - 1)
+
+
+def fetch_selected_weather(location: Location, selected: pd.Timestamp, now: pd.Timestamp) -> tuple[Weather, str]:
+    """Return the selected hour and earlier source readings without later data."""
+    anchor, current_hour = selected.floor("h"), now.floor("h")
+    first, last = selectable_dates(now.date())
+    if not first <= anchor.date() <= last:
+        raise WeatherError(f"Select a date from {first:%d %b %Y} to {last:%d %b %Y}.")
+    if anchor == current_hour:
+        weather, source = fetch_weather(location, current_hour), CURRENT_SOURCE
+    elif anchor.date() < now.date() - timedelta(days=RECENT_DAYS):
+        weather, source = _archive_day(location, anchor.date()), ARCHIVE_SOURCE
+    else:
+        weather = _forecast_window(location, current_hour)
+        source = FUTURE_SOURCE if anchor > current_hour else RECENT_SOURCE
+
+    hourly = weather.hourly.loc[:anchor]
+    if anchor not in hourly.index:
+        raise WeatherError("Open-Meteo has no weather reading for that hour. Choose a different time.")
+    return replace(weather, hourly=hourly), source

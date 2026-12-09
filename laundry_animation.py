@@ -6,6 +6,7 @@ from config import ROOT
 
 ASSETS = ROOT / "assets"
 MESSAGES = {
+    "waiting": "Find a good time to dry your clothes.",
     "outside_safe": "Low rainfall risk. Clothes can remain outside.",
     "warning_transition": "High rainfall risk. Bring the clothes indoors.",
     "currently_raining": "It is currently raining. Avoid outdoor drying.",
@@ -25,5 +26,5 @@ _scene = st.components.v2.component(
 )
 
 
-def show_recommendation(state: str) -> None:
-    _scene(key="laundry-recommendation", data={"state": state, "message": MESSAGES[state]})
+def show_recommendation(state: str, *, key: str = "laundry-recommendation") -> None:
+    _scene(key=key, data={"state": state, "message": MESSAGES[state]})

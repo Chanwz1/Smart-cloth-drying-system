@@ -17,6 +17,7 @@ MODEL_FILES = {
     "LightGBM": "lightgbm.joblib",
     "MLP": "mlp.joblib",
 }
+MODEL_LABELS = {name: "Multi-Layer Perceptron (MLP)" if name == "MLP" else name for name in MODEL_FILES}
 
 
 @dataclass(frozen=True)
@@ -62,6 +63,7 @@ CURRENT_FIELDS = {
     "surface_pressure": "hPa",
     "rain": "mm",
     "showers": "mm",
+    "weather_code": "wmo code",
     "is_day": "",
 }
 

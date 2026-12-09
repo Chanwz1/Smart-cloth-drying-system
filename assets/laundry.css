@@ -1,23 +1,15 @@
+:host { display: block; container-type: inline-size; }
 .laundry-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.23fr);
-  overflow: hidden;
-  border: 1px solid #c8e0ed;
-  border-radius: 22px;
-  background: #eaf6fa;
-  color: #173d50;
-  transition: background-color .5s, border-color .5s;
-}
-.laundry-hero[data-weather="storm"] { background: #edf1f8; border-color: #cfdaea; }
-.laundry-hero[data-weather="rain"] { background: #e6edf7; border-color: #c3d1e4; }
-.laundry-copy {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-width: 0;
-  padding: clamp(1.25rem, 3vw, 2.4rem);
+  flex-direction: column-reverse;
+  color: #173d50;
 }
-.laundry-copy p { color: #486b7b; font-size: .78rem; font-weight: 680; letter-spacing: .045em; margin: 0 0 .65rem; }
+.laundry-copy {
+  min-width: 0;
+  padding: .12rem 1rem 1rem;
+  text-align: center;
+}
+.laundry-copy p { color: #486b7b; font-size: .8rem; font-weight: 680; letter-spacing: .045em; margin: 0 0 .4rem; }
 .laundry-copy h2 {
   color: inherit;
   font-size: clamp(1.45rem, 3vw, 2.2rem);
@@ -28,7 +20,13 @@
   padding: 0;
   text-wrap: balance;
 }
-.laundry-scene { display: block; width: 100%; height: 100%; min-width: 0; aspect-ratio: 720 / 365; }
+.laundry-scene {
+  display: block; width: min(100%, var(--laundry-art-width, 860px)); height: auto; min-width: 0;
+  margin-inline: auto; aspect-ratio: 720 / 365;
+  mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent),
+              linear-gradient(to bottom, transparent, #000 8%, #000 82%, transparent);
+  mask-composite: intersect;
+}
 .storm-sky, .storm-clouds, .rain-layer, .door-light { opacity: 0; transition: opacity .7s ease; }
 .day-sun, .day-clouds { transition: opacity .7s ease; }
 .storm-clouds { transform: translateX(-12px); transition: transform .8s ease, opacity .6s ease; }
@@ -70,10 +68,8 @@
   20%, 70% { opacity: 1; }
   100% { transform: translate(-16px, 35px); opacity: .06; }
 }
-@media (max-width: 700px) {
-  .laundry-hero { grid-template-columns: 1fr; }
-  .laundry-copy { padding: 1.15rem 1.2rem 1.3rem; }
-  .laundry-copy h2 { text-wrap: wrap; }
+@container (max-width: 590px) {
+  .laundry-copy { padding-inline: .4rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .laundry-hero, .laundry-scene * { animation: none !important; transition: none !important; }

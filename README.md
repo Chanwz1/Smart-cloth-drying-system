@@ -2,7 +2,13 @@
 
 A Streamlit prototype for deciding when to dry clothes outdoors in seven Malaysian cities. It displays current Open-Meteo weather, the past 24 hourly readings, and the assignment model's estimated risk of more than 0.1 mm of rain during the next hourly interval.
 
-**Prediction Result** shows the live scores and classes from Logistic Regression, Random Forest, LightGBM and MLP. All four pipelines receive the same processed Open-Meteo row and use their own validation-selected threshold. A single animated clothesline follows the selected model and speeds up the collection sequence if Open-Meteo reports rain or showers now. The scene uses local SVG, CSS and JavaScript and respects reduced-motion preferences. **Model Performance** shows the original notebook's held-out test metrics and confusion matrices.
+### Dashboard pages
+
+- **Weather Prediction** automatically shows the current forecast for the selected location. **Plan Your Laundry** runs a separate forecast for a date and hourly time slot in Malaysia Time. The app uses the selected hour and the preceding three hours as model inputs. Dates run from 1 January 2015 through six days ahead. Older dates use Open-Meteo's ERA5 archive, recent past dates use its past weather estimates, and future dates use forecast weather. The planner labels the source and reports missing readings.
+- **Prediction Comparison** reuses the latest successful forecast in the current browser session. All four pipelines score the same feature row and use their saved thresholds. The additional pipelines are loaded when this page is opened.
+- **Model Performance** shows the notebook's held-out evaluation, tuned hyperparameters, confusion matrices and validation permutation importance.
+- **Weather Trends** displays 24 hourly readings for temperature, humidity, rain, cloud cover and wind. It can reuse the latest forecast's weather or fetch a different location.
+- **About** explains the forecast horizon, coverage and limitations.
 
 ## Install and launch
 

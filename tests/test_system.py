@@ -4,17 +4,20 @@ import json
 import os
 import sys
 import unittest
+from datetime import time
 from unittest.mock import Mock, patch
 
 import numpy as np
 import pandas as pd
 import requests
 from streamlit.testing.v1 import AppTest
+from streamlit.util import calc_hash
 
 from config import CURRENT_FIELDS, FEATURES, HOURLY_FIELDS, LOCATIONS, MODEL_FILES, ROOT, TIMEZONE
 from prediction import ModelError, RainPrediction, load_comparison_models, load_model, predict_rain
 from preprocessing import FeatureError, RAW_COLUMNS, current_features, engineer_features
-from weather_api import WeatherError, fetch_weather, parse_weather
+from weather_api import (ARCHIVE_SOURCE, FUTURE_SOURCE, RECENT_SOURCE, WeatherError, fetch_selected_weather,
+                         fetch_weather, parse_weather, selectable_dates)
 
 CSV_PATHS = (ROOT / "malaysia_weather_last_v2.csv", ROOT / "malaysia_weather_last_v2(1).csv")
 
@@ -34,7 +37,7 @@ def sample_payload(now):
         "hourly_units": {key: unit for key, (_, unit) in HOURLY_FIELDS.items()},
         "current": {"time": now.isoformat(timespec="minutes")[:16], "interval": 900,
                     **{key: readings[key] for key in CURRENT_FIELDS if key in readings},
-                    "showers": 0.1, "is_day": 1},
+                    "showers": 0.1, "is_day": 1, "weather_code": 2},
         "current_units": CURRENT_FIELDS,
     }
 
@@ -87,6 +90,26 @@ class WeatherAndModelTests(unittest.TestCase):
         with self.assertRaises(FeatureError):
             current_features(weather.hourly.drop(weather.hourly.index[-2]), 0, self.now)
 
+    def test_scheduled_weather_uses_the_correct_source_and_excludes_later_hours(self):
+        hour = self.now.floor("h")
+        past = hour - pd.Timedelta(hours=4)
+        future = hour + pd.Timedelta(hours=1)
+        old = hour - pd.Timedelta(days=365)
+        full = parse_weather(self.payload, self.now, through=future)
+        archive = parse_weather(sample_payload(old), self.now, through=old + pd.Timedelta(hours=1))
+        with patch("weather_api._forecast_window", return_value=full) as forecast, \
+                patch("weather_api._archive_day", return_value=archive) as historical:
+            for requested, expected in ((past, RECENT_SOURCE), (old, ARCHIVE_SOURCE), (future, FUTURE_SOURCE)):
+                weather, source = fetch_selected_weather(LOCATIONS[0], requested + pd.Timedelta(minutes=17), self.now)
+                self.assertEqual(source, expected)
+                self.assertEqual(weather.hourly.index.max(), requested)
+                self.assertEqual(current_features(weather.hourly, 0, requested).index[0], requested)
+            forecast.assert_called_with(LOCATIONS[0], hour)
+            historical.assert_called_once_with(LOCATIONS[0], old.date())
+        _, last = selectable_dates(self.now.date())
+        with self.assertRaisesRegex(WeatherError, "Select a date"):
+            fetch_selected_weather(LOCATIONS[0], pd.Timestamp(last, tz=TIMEZONE) + pd.Timedelta(days=1), self.now)
+
     def test_actual_pipeline_and_classification_threshold(self):
         package = load_model()
         weather = parse_weather(self.payload, self.now)
@@ -108,25 +131,37 @@ class WeatherAndModelTests(unittest.TestCase):
 class InterfaceTests(unittest.TestCase):
     def setUp(self):
         # Each AppTest instance owns a new Streamlit component registry.
+        sys.modules.pop("weather_prediction", None)
         sys.modules.pop("laundry_animation", None)
 
-    def test_dashboard_location_refresh_charts_and_rain_warning(self):
+    def navigate(self, app, route):
+        # AppTest.switch_page() hashes the filename, while these pages use explicit URL paths.
+        app._page_hash = calc_hash(route)
+        return app.run(timeout=20)
+
+    def scenes(self, app):
+        return [item for item in app.get("bidi_component") if item.proto.component_name == "clothesline_scene"]
+
+    def test_current_automatically_scores_location_and_can_refresh(self):
         now = pd.Timestamp.now(tz=TIMEZONE)
         fetch = Mock(return_value=parse_weather(sample_payload(now), now))
-        with patch("weather_api.fetch_weather", fetch), patch("prediction.load_comparison_models", return_value=({}, {})):
+        with patch("weather_api.fetch_weather", fetch):
             app = AppTest.from_file(str(ROOT / "app.py")).run(timeout=20)
             self.assertFalse(app.exception)
             self.assertEqual(app.selectbox[0].options, [location.name for location in LOCATIONS])
-            self.assertEqual(len(app.get("plotly_chart")), 5)
-            self.assertEqual(len(app.get("progress")), 1)
-            self.assertEqual(json.loads(app.get("bidi_component")[0].proto.json)["state"], "currently_raining")
+            self.assertEqual(fetch.call_args.args[0], LOCATIONS[0])
+            self.assertEqual(fetch.call_count, 1)
             app.selectbox[0].select(LOCATIONS[2]).run(timeout=20)
             self.assertEqual(fetch.call_args.args[0], LOCATIONS[2])
+            self.assertEqual(len(app.get("plotly_chart")), 0)
+            self.assertTrue(any("forecast-score" in item.proto.body for item in app.get("html")))
+            self.assertEqual(json.loads(self.scenes(app)[0].proto.json)["state"], "currently_raining")
             app.button[0].click().run(timeout=20)
-            fetch.clear.assert_called_once_with(*fetch.call_args.args)
-            app.button[1].click().run(timeout=20)
-            self.assertEqual(fetch.clear.call_count, 2)
+            fetch.clear.assert_called_once()
+            self.navigate(app, "weather-trends")
             self.assertFalse(app.exception)
+            self.assertEqual(len(app.get("plotly_chart")), 5)
+            self.assertEqual(fetch.call_count, 3)
 
     def test_animation_switches_with_model_output_and_current_rain(self):
         now = pd.Timestamp.now(tz=TIMEZONE)
@@ -139,15 +174,16 @@ class InterfaceTests(unittest.TestCase):
         with patch("weather_api.fetch_weather", side_effect=[dry, dry, raining]), \
                 patch("prediction.load_comparison_models", return_value=({}, {})), \
                 patch("prediction.predict_rain", side_effect=[low, high, low]):
-            app = AppTest.from_file(str(ROOT / "app.py"))
-            for state, message in (
+            app = AppTest.from_file(str(ROOT / "app.py")).run(timeout=20)
+            for index, (state, message) in enumerate((
                 ("outside_safe", "Low rainfall risk. Clothes can remain outside."),
                 ("warning_transition", "High rainfall risk. Bring the clothes indoors."),
                 ("currently_raining", "It is currently raining. Avoid outdoor drying."),
-            ):
-                app.run(timeout=20)
+            )):
+                if index:
+                    app.button[0].click().run(timeout=20)
                 self.assertFalse(app.exception)
-                components = app.get("bidi_component")
+                components = self.scenes(app)
                 self.assertEqual(len(components), 1)
                 self.assertEqual(json.loads(components[0].proto.json), {"state": state, "message": message})
 
@@ -162,11 +198,42 @@ class InterfaceTests(unittest.TestCase):
                 patch("prediction.load_comparison_models", return_value=({"Random Forest": {}}, {})), \
                 patch("prediction.predict_rain", side_effect=[selected, runner_up]) as score:
             app = AppTest.from_file(str(ROOT / "app.py")).run(timeout=20)
-        self.assertFalse(app.exception)
-        self.assertIs(score.call_args_list[0].args[1], score.call_args_list[1].args[1])
-        self.assertTrue(any("different predictions" in warning.value for warning in app.warning))
-        self.assertEqual(json.loads(app.get("bidi_component")[0].proto.json)["state"], "outside_safe")
-        self.assertEqual(len(app.dataframe[0].value), 4)
+            self.assertFalse(app.exception)
+            self.assertEqual(score.call_count, 1)
+            self.assertEqual(json.loads(self.scenes(app)[0].proto.json)["state"], "outside_safe")
+            self.navigate(app, "prediction-comparison")
+            self.assertFalse(app.exception)
+            self.assertIs(score.call_args_list[0].args[1], score.call_args_list[1].args[1])
+            self.assertTrue(any("Models disagree" in warning.value for warning in app.warning))
+            self.assertEqual(len(app.dataframe[0].value), 4)
+            app.run(timeout=20)
+            self.assertEqual(score.call_count, 2)
+
+    def test_planner_saves_its_own_result_without_replacing_current_weather(self):
+        now = pd.Timestamp.now(tz=TIMEZONE)
+        selected = now.normalize() + pd.Timedelta(days=1, hours=10)
+        current = parse_weather(sample_payload(now), now)
+        full = parse_weather(sample_payload(selected), now, through=selected.floor("h"))
+        with patch("weather_api.fetch_weather", return_value=current) as live, \
+                patch("weather_api._forecast_window", return_value=full) as fetch:
+            app = AppTest.from_file(str(ROOT / "app.py")).run(timeout=20)
+            baseline = app.session_state.current_prediction
+            app.date_input[0].set_value(selected.date()).run(timeout=20)
+            self.assertEqual(app.selectbox[1].options, [f"{hour:02d}:00" for hour in range(24)])
+            app.selectbox[1].select(time(10)).run(timeout=20)
+            fetch.assert_not_called()
+            app.button[1].click().run(timeout=20)
+            self.assertFalse(app.exception)
+            self.assertFalse(app.error)
+            snapshot = app.session_state.custom_prediction
+            self.assertEqual(snapshot.selected_at, selected)
+            self.assertEqual(snapshot.row.index[0], selected.floor("h"))
+            self.assertEqual(snapshot.source, FUTURE_SOURCE)
+            self.assertIs(app.session_state.current_prediction, baseline)
+            self.assertIs(app.session_state.latest_prediction, snapshot)
+            self.assertEqual(len(self.scenes(app)), 2)
+            live.assert_called_once()
+            self.assertEqual(fetch.call_count, 1)
 
     def test_historical_performance_page(self):
         app = AppTest.from_file(str(ROOT / "model_performance.py")).run(timeout=20)
@@ -178,20 +245,45 @@ class InterfaceTests(unittest.TestCase):
         now = pd.Timestamp.now(tz=TIMEZONE)
         loaded = parse_weather(sample_payload(now), now)
         fetch = Mock(side_effect=[WeatherError("Weather unavailable"), loaded])
-        with patch("weather_api.fetch_weather", fetch):
+        with patch("weather_api.fetch_weather", return_value=loaded):
             with patch.dict(os.environ, {"DRYING_MODEL_PATH": "missing-test-model.joblib"}):
                 app = AppTest.from_file(str(ROOT / "app.py")).run(timeout=20)
                 self.assertFalse(app.exception)
-                self.assertIn("Weather unavailable", app.error[0].value)
-                app.button[0].click().run(timeout=20)
-                self.assertFalse(app.exception)
-                self.assertEqual(len(app.get("plotly_chart")), 4)
-                self.assertTrue(any("model file missing" in item.value for item in app.warning))
-                self.assertEqual(len(app.get("progress")), 0)
+                self.assertIn("model file missing", app.error[0].value)
+                self.assertTrue(any("live-temperature" in item.proto.body for item in app.get("html")))
+        with patch("weather_api.fetch_weather", fetch):
+            sys.modules.pop("weather_prediction", None)
+            sys.modules.pop("laundry_animation", None)
+            app = AppTest.from_file(str(ROOT / "app.py")).run(timeout=20)
+            self.assertIn("Weather unavailable", app.error[0].value)
+            app.button[0].click().run(timeout=20)
+            self.assertFalse(app.exception)
+            self.assertFalse(app.error)
+            self.assertTrue(any("forecast-score" in item.proto.body for item in app.get("html")))
 
 
 @unittest.skipUnless(os.environ.get("RUN_LIVE_WEATHER_TESTS") == "1", "Live Open-Meteo test disabled")
 class LiveWeatherTests(unittest.TestCase):
+    def test_live_time_based_predictions_use_complete_inputs(self):
+        now = pd.Timestamp.now(tz=TIMEZONE)
+        location = LOCATIONS[0]
+        first, last = selectable_dates(now.date())
+        cases = (
+            (pd.Timestamp(first, tz=TIMEZONE), ARCHIVE_SOURCE),
+            (now.floor("h") - pd.Timedelta(days=1), RECENT_SOURCE),
+            (pd.Timestamp(last, tz=TIMEZONE) + pd.Timedelta(hours=23), FUTURE_SOURCE),
+        )
+        package = load_model()
+        for selected, expected_source in cases:
+            with self.subTest(source=expected_source):
+                weather, source = fetch_selected_weather(location, selected, now)
+                self.assertEqual(source, expected_source)
+                self.assertEqual(weather.hourly.index.max(), selected)
+                row = current_features(weather.hourly, location.id, selected)
+                self.assertFalse(row.isna().any(axis=None))
+                risk = predict_rain(package, row)
+                print(f"{source}, {selected:%d %b %Y %H:%M}: {risk.probability:.1%}")
+
     def test_live_api_and_model_for_each_location(self):
         package = load_model()
         comparisons, issues = load_comparison_models(package)
