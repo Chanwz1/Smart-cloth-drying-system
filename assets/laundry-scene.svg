@@ -1,0 +1,102 @@
+<svg class="laundry-scene" viewBox="0 0 720 365" fill="none" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="yard-day" x2="0" y2="1">
+      <stop stop-color="#96D1F2"/><stop offset="1" stop-color="#EBF8EC"/>
+    </linearGradient>
+    <linearGradient id="yard-storm" x2="0" y2="1">
+      <stop stop-color="#6E8DAE"/><stop offset="1" stop-color="#C6D5E1"/>
+    </linearGradient>
+    <linearGradient id="yard-lawn" x2="0" y2="1">
+      <stop stop-color="#80BEA9"/><stop offset="1" stop-color="#B9DDC0"/>
+    </linearGradient>
+    <clipPath id="yard-rain"><path d="M0 74h720v249H0z"/></clipPath>
+  </defs>
+  <rect width="720" height="365" fill="url(#yard-day)"/>
+  <rect class="storm-sky" width="720" height="365" fill="url(#yard-storm)"/>
+  <g class="day-sun">
+    <circle cx="517" cy="86" r="61" fill="#FFF4CF" opacity=".53"/>
+    <circle cx="517" cy="86" r="34" fill="#FFCF75"/>
+    <circle cx="517" cy="86" r="27" fill="#FFE4A0"/>
+    <path class="sun-rays" d="M517 35v9m0 84v9m-51-51h9m84 0h9m-87-36 6 6m60 60 6 6m0-72-6 6m-60 60-6 6" stroke="#FFF4BA" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <g class="day-clouds" fill="#fff" opacity=".88">
+    <path d="M61 103c0-10 8-18 18-18 4-14 16-25 31-25 17 0 31 13 33 30 13-4 27 5 27 17 0 10-8 16-18 16H82c-12 0-21-8-21-20Z"/>
+    <path d="M280 59c0-7 7-13 14-12 6-13 28-15 36-1 12-2 21 4 21 13s-8 13-16 13h-41c-8 0-14-4-14-13Z"/>
+  </g>
+  <g class="storm-clouds" fill="#526E8A">
+    <path d="M32 83c0-13 12-25 28-25C67 30 100 21 121 39c21-12 49 2 53 26 18-6 38 6 38 22 0 12-11 21-26 21H64c-18 0-32-11-32-25Z"/>
+    <path d="M242 75c0-11 11-19 23-18 8-21 39-27 56-14 23-12 52 3 54 22 21-4 39 5 39 18 0 10-12 16-27 16h-113c-18 0-32-9-32-24Z"/>
+    <path d="M459 65c5-16 24-22 37-15 11-17 37-24 56-9 19-6 37 6 40 18 16-2 32 6 32 20 0 12-11 18-27 18H492c-25 0-41-17-33-32Z" opacity=".82"/>
+  </g>
+  <path d="M0 254c100-41 171-48 268-16 87 28 143 23 226-5 92-31 151-28 226-3v135H0Z" fill="#B1D8C5"/>
+  <path d="M0 281c112-41 222-22 319 1 121 29 236 6 401-25v108H0Z" fill="url(#yard-lawn)"/>
+  <path class="storm-sky" d="M0 281c112-41 222-22 319 1 121 29 236 6 401-25v108H0Z" fill="#849EAA"/>
+  <ellipse cx="267" cy="321" rx="193" ry="17" fill="#527D76" opacity=".16"/>
+  <path d="M442 365q34-30 82-43l86-29 61 13-86 59Z" fill="#CFDBD0"/>
+  <path d="M37 326q10 1 18 10m1-2q-3-15-13-21m12 21q6-11 16-15m613 16q-2-14-14-20m14 20q5-15 16-18" stroke="#518F77" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M79 314V130m368 183V129" stroke="#406C72" stroke-width="8" stroke-linecap="round"/>
+  <path d="M82 141q184 39 362-1" stroke="#456C73" stroke-width="3.5" stroke-linecap="round"/>
+
+  <g transform="translate(155 153)">
+    <g class="garment" data-colour="blue">
+      <g class="garment-sway">
+        <path d="m-31 6 19-6c4 10 20 11 25 1l18 9 19 24-20 14-12-13-2 53-58-2 4-53-13 12-18-16Z" fill="#3B96C4" stroke="#2B779F" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M-14 2c1 15 26 18 30 2m-54 68 54 2" stroke="#8AD3ED" stroke-width="2.5" stroke-linecap="round"/>
+      </g>
+    </g>
+    <path d="M-25-6v12M22-5v12" stroke="#F6ECD7" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(255 161)">
+    <g class="garment" data-colour="gold">
+      <g class="garment-sway">
+        <path d="m-34 1 67-1 3 76c-24 4-51 4-71-1Z" fill="#FFD07B" stroke="#DEA653" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M-33 59q33 5 68-1m-68 9q33 5 68-1" stroke="#FFE8B9" stroke-width="3"/>
+      </g>
+    </g>
+    <path d="M-24-7v12M25-7v12" stroke="#F6ECD7" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(355 154)">
+    <g class="garment" data-colour="coral">
+      <g class="garment-sway">
+        <path d="m-29 3 16-4c4 11 17 13 23 1l16 5 20 23-18 15-12-12 4 51-53 5-2-51-11 13-18-13Z" fill="#F49B79" stroke="#D77960" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M-13 0c3 14 20 16 26 0m-44 72 49-4" stroke="#FFC3A8" stroke-width="2.5" stroke-linecap="round"/>
+      </g>
+    </g>
+    <path d="M-24-4v11M22-7v12" stroke="#F6ECD7" stroke-width="4" stroke-linecap="round"/>
+  </g>
+
+  <path d="M550 167h138v144H550z" fill="#F0EEE1"/>
+  <path d="M635 165h53v146h-53z" fill="#DCE5DF"/>
+  <path d="m532 171 54-59h70l52 59Z" fill="#486E83" stroke="#385D74" stroke-width="4" stroke-linejoin="round"/>
+  <path d="m539 169 140 0-48-54" stroke="#779CAE" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="563" y="193" width="38" height="34" rx="5" fill="#D4E8E9" stroke="#79999E" stroke-width="3"/>
+  <path d="M582 194v32m-18-16h36" stroke="#94B1AE" stroke-width="2"/>
+  <path d="M610 311v-72a24 24 0 0 1 48 0v72Z" fill="#42657A"/>
+  <path class="door-light" d="M617 311v-72a17 17 0 0 1 34 0v72Z" fill="#FFE2A0"/>
+  <path d="M606 311h55m-58 7h61" stroke="#6F8C8B" stroke-width="4" stroke-linecap="round"/>
+
+  <g class="rain-layer" clip-path="url(#yard-rain)" stroke="#E9F6FF" stroke-width="2.7" stroke-linecap="round">
+    <path class="rain-streaks" d="m49 91-9 19m54 47-10 21m53-91-10 21m29 114-9 20m64-125-10 20m57 40-10 19m66-100-9 19m19 111-8 18m43-119-10 21m57 29-10 22m-367 27-8 17m431-127-9 19m238 62-9 19m-2-98-8 16"/>
+    <path class="rain-streaks rain-streaks-late" d="m68 127-10 20m76 36-9 19m49-73-10 21m63 39-9 19m49-113-10 21m40 65-10 21m56-45-9 20m64-81-10 21m23 125-9 19m52-112-10 20m211 1-9 19"/>
+  </g>
+
+  <g class="collector">
+    <ellipse cx="6" cy="1" rx="29" ry="5" fill="#456E76" opacity=".23"/>
+    <g class="collector-body">
+      <path class="collector-leg first" d="M-8-41-10-12-21-3" stroke="#304F66" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+      <path class="collector-leg second" d="M5-41 11-12 24-4" stroke="#304F66" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M-22-55c0-26 7-41 23-41 15 0 24 15 23 40l-9 19-34-4Z" fill="#39827F" stroke="#2E686D" stroke-width="2"/>
+      <circle cx="4" cy="-112" r="15" fill="#D99872"/>
+      <path d="M-12-112c-2-12 6-19 15-19 10 0 16 6 17 13-7 0-12-2-16-6-4 6-8 9-16 12Z" fill="#30465E"/>
+      <path d="M13-112h1" stroke="#30465E" stroke-width="2" stroke-linecap="round"/>
+      <path d="m-9-77 20 21 15-3" stroke="#D99872" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+      <path class="arm-rest" d="m14-84 8 16 13 2" stroke="#D99872" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+      <path class="arm-reach" d="m14-84 12-24 6-39" stroke="#D99872" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+      <path class="basket-cloth coral" d="M24-59v-7q9-8 15 1 7-3 11 5Z" fill="#F49B79"/>
+      <path class="basket-cloth gold" d="M40-60q1-12 10-9l9 10Z" fill="#FFD07B"/>
+      <path class="basket-cloth blue" d="m32-61 5-13q9-7 12 5l4 9Z" fill="#72BCD9"/>
+      <path d="M19-61h48l-7 22H25Z" fill="#DCAA70" stroke="#9C7554" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M30-55v9m12-9v9m12-9v9" stroke="#FFE3B6" stroke-width="2" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>

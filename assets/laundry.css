@@ -1,0 +1,82 @@
+.laundry-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.23fr);
+  overflow: hidden;
+  border: 1px solid #c8e0ed;
+  border-radius: 22px;
+  background: #eaf6fa;
+  color: #173d50;
+  transition: background-color .5s, border-color .5s;
+}
+.laundry-hero[data-weather="storm"] { background: #edf1f8; border-color: #cfdaea; }
+.laundry-hero[data-weather="rain"] { background: #e6edf7; border-color: #c3d1e4; }
+.laundry-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: clamp(1.25rem, 3vw, 2.4rem);
+}
+.laundry-copy p { color: #486b7b; font-size: .78rem; font-weight: 680; letter-spacing: .045em; margin: 0 0 .65rem; }
+.laundry-copy h2 {
+  color: inherit;
+  font-size: clamp(1.45rem, 3vw, 2.2rem);
+  font-weight: 720;
+  letter-spacing: -.03em;
+  line-height: 1.15;
+  margin: 0;
+  padding: 0;
+  text-wrap: balance;
+}
+.laundry-scene { display: block; width: 100%; height: 100%; min-width: 0; aspect-ratio: 720 / 365; }
+.storm-sky, .storm-clouds, .rain-layer, .door-light { opacity: 0; transition: opacity .7s ease; }
+.day-sun, .day-clouds { transition: opacity .7s ease; }
+.storm-clouds { transform: translateX(-12px); transition: transform .8s ease, opacity .6s ease; }
+.laundry-hero:is([data-weather="storm"], [data-weather="rain"]) .storm-sky { opacity: 1; }
+.laundry-hero:is([data-weather="storm"], [data-weather="rain"]) path.storm-sky { opacity: .72; }
+.laundry-hero:is([data-weather="storm"], [data-weather="rain"]) .storm-clouds { opacity: 1; transform: translateX(0); }
+.laundry-hero:is([data-weather="storm"], [data-weather="rain"]) :is(.day-sun, .day-clouds) { opacity: 0; }
+.laundry-hero[data-weather="storm"] .rain-layer { opacity: .86; transition-delay: .72s; }
+.laundry-hero[data-weather="rain"] :is(.storm-sky, .storm-clouds, .rain-layer, .day-sun, .day-clouds) {
+  transition-duration: .16s;
+}
+.laundry-hero[data-weather="rain"] .rain-layer { opacity: 1; }
+.laundry-hero[data-stage="sheltered"] .door-light { opacity: 1; }
+.laundry-hero[data-stage="sheltered"] .garment { opacity: 0; }
+
+.sun-rays, .garment-sway, .collector-leg { transform-box: fill-box; }
+.sun-rays { transform-origin: center; animation: sun-turn 26s linear infinite; }
+.day-clouds { animation: clouds-drift 11s ease-in-out infinite alternate; }
+.garment-sway { transform-origin: center top; animation: garment-sway 3.5s ease-in-out infinite alternate; }
+[data-colour="gold"] .garment-sway { animation-delay: -1.8s; }
+[data-colour="coral"] .garment-sway { animation-delay: -1s; animation-duration: 4.1s; }
+.rain-streaks { animation: rain-fall .95s linear infinite; }
+.rain-streaks-late { animation-delay: -.48s; }
+.laundry-hero[data-weather="dry"] .rain-streaks,
+.laundry-hero:not([data-weather="dry"]) :is(.sun-rays, .day-clouds) { animation-play-state: paused; }
+.laundry-hero[data-stage="sheltered"] .garment-sway { animation-play-state: paused; }
+.collector, .basket-cloth, .arm-reach { opacity: 0; }
+.laundry-hero[data-stage="collecting"] .collector-body { animation: walk-bob .4s ease-in-out infinite alternate; }
+.laundry-hero[data-stage="collecting"] .collector-leg { transform-origin: center top; animation: walk-leg .4s ease-in-out infinite alternate; }
+.laundry-hero[data-stage="collecting"] .collector-leg.second { animation-direction: alternate-reverse; }
+
+@keyframes sun-turn { to { transform: rotate(360deg); } }
+@keyframes clouds-drift { to { transform: translateX(22px); } }
+@keyframes garment-sway { from { transform: rotate(-3deg); } to { transform: rotate(4deg); } }
+@keyframes walk-bob { to { transform: translateY(-2px); } }
+@keyframes walk-leg { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+@keyframes rain-fall {
+  0% { transform: translate(12px, -24px); opacity: .15; }
+  20%, 70% { opacity: 1; }
+  100% { transform: translate(-16px, 35px); opacity: .06; }
+}
+@media (max-width: 700px) {
+  .laundry-hero { grid-template-columns: 1fr; }
+  .laundry-copy { padding: 1.15rem 1.2rem 1.3rem; }
+  .laundry-copy h2 { text-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .laundry-hero, .laundry-scene * { animation: none !important; transition: none !important; }
+  .laundry-hero[data-stage="sheltered"] :is(.collector, .basket-cloth) { opacity: 1; }
+  .laundry-hero[data-stage="sheltered"] .collector { transform: translate(584px, 305px); }
+}

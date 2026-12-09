@@ -1,0 +1,5 @@
+model,threshold,all_validation_targets_met,selection_reason,validation_precision,validation_recall,validation_accuracy,validation_f1
+Logistic Regression,0.5182567940698859,False,No threshold met all targets; selected highest validation F1,0.5647223281230144,0.7039794689816868,0.7841731898238747,0.6267082234476145
+Random Forest,0.4671137122537799,True,Highest F1 among thresholds meeting all validation targets,0.6051714652484871,0.7318927824599202,0.8081131767775603,0.6625270675290035
+LightGBM,0.5684127339950363,True,Highest F1 among thresholds meeting all validation targets,0.6121017937337501,0.7384513021988467,0.8122553816046967,0.669366303364494
+MLP,0.3292878878841385,True,Highest F1 among thresholds meeting all validation targets,0.6127436562474933,0.7260629871364299,0.8114073711676452,0.6646075317933324
