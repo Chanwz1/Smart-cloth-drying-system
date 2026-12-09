@@ -9,10 +9,9 @@ import pandas as pd
 import streamlit as st
 
 from config import FEATURES, HOURLY_FIELDS, LOCATIONS, ROOT, TIMEZONE, Location
-from laundry_animation import show_recommendation
 from prediction import ModelError, load_model, predict_rain, score_comparison
 from preprocessing import RAW_COLUMNS, FeatureError, current_features
-from weather_prediction import HOURS, PredictionSnapshot, scene_for, show_risk
+from weather_prediction import HOURS, PredictionSnapshot, scene_for, show_overview
 
 GROUPS = {
     "Atmosphere": {
@@ -67,6 +66,8 @@ def load_sample(examples: dict, default: Location) -> None:
     sample = examples[str(location.id)]
     timestamp = pd.Timestamp(sample["time"])
     st.session_state.manual_sample = sample
+    st.session_state.pop("manual_draft", None)
+    st.session_state.manual_form_defaults = sample
     st.session_state.manual_sample_label = f"{location.name} · {timestamp:%d %b %Y, %H:%M} MYT"
     st.session_state.manual_selected_date = timestamp.date()
     st.session_state.manual_selected_hour = timestamp.time()
@@ -76,6 +77,8 @@ def load_sample(examples: dict, default: Location) -> None:
 def reset_inputs(now: pd.Timestamp) -> None:
     st.session_state.pop("manual_sample", None)
     st.session_state.pop("manual_sample_label", None)
+    st.session_state.pop("manual_draft", None)
+    st.session_state.manual_form_defaults = None
     st.session_state.manual_selected_date = now.date()
     st.session_state.manual_selected_hour = now.floor("h").time()
     st.session_state.manual_revision = st.session_state.get("manual_revision", 0) + 1
@@ -89,9 +92,10 @@ def weather_fields(bounds: dict, sample: dict | None, revision: int) -> dict:
             for key, label in fields.items():
                 _, unit = HOURLY_FIELDS[key]
                 low, high = bounds[key]
+                value = sample["readings"][-1].get(key) if sample else None
                 readings[key] = st.number_input(
                     f"{label} ({unit})", min_value=low, max_value=high,
-                    value=float(sample["readings"][-1][key]) if sample else None,
+                    value=float(value) if value is not None else None,
                     step=0.1, format="%.1f", placeholder="Enter reading", key=f"manual-{revision}-{key}",
                 )
     return readings
@@ -117,10 +121,13 @@ def submit_prediction(location: Location, selected_at: pd.Timestamp, readings: d
         location, None, selected_at, "Manual weather inputs", row, risk, pd.Timestamp.now(tz=TIMEZONE),
     )
     st.session_state.manual_comparison_result = (predictions, issues)
+    st.session_state.manual_result_readings = readings
 
 
-def show_manual_prediction(default: Location, now: pd.Timestamp) -> None:
-    with st.container(key="laundry-planner"):
+def main() -> None:
+    now = pd.Timestamp.now(tz=TIMEZONE)
+    default = st.session_state.get("forecast_location", LOCATIONS[0])
+    with st.container(key="manual-weather"):
         st.subheader("Manual Rainfall Prediction")
         st.caption("Enter weather readings for one hour and the three hours before it. You can start with a dataset example.")
         try:
@@ -132,6 +139,8 @@ def show_manual_prediction(default: Location, now: pd.Timestamp) -> None:
             return
 
         revision = st.session_state.get("manual_revision", 0)
+        if "manual-location" not in st.session_state:
+            st.session_state.manual_form_defaults = st.session_state.get("manual_draft", st.session_state.get("manual_sample"))
         location_column, date_column, time_column = st.columns(3)
         with location_column:
             preferred = st.session_state.get("manual_selected_location", default)
@@ -148,43 +157,53 @@ def show_manual_prediction(default: Location, now: pd.Timestamp) -> None:
                                 format_func=lambda slot: f"{slot:%H:%M}", key=f"manual-hour-{revision}")
             st.session_state.manual_selected_hour = hour
 
+        overview = st.container()
+        selected_at = pd.Timestamp(datetime.combine(day, hour), tz=TIMEZONE) if day else None
         sample_button, reset_button, _ = st.columns([1, 1, 1.5])
         with sample_button:
             st.button("Load Sample Data", on_click=load_sample, args=(examples, default), width="stretch")
         with reset_button:
             st.button("Reset Inputs", on_click=reset_inputs, args=(now,), width="stretch")
-        sample = st.session_state.get("manual_sample")
-        if sample is not None:
+        if st.session_state.get("manual_sample") is not None:
             st.caption(f"Loaded dataset example · {st.session_state.manual_sample_label}. All readings are editable.")
 
+        defaults = st.session_state.get("manual_form_defaults")
         with st.form("manual-rainfall", border=False):
-            readings = weather_fields(bounds, sample, revision)
+            readings = weather_fields(bounds, defaults, revision)
             with st.expander("Advanced Weather Inputs"):
                 st.caption("Enter the three consecutive hours before the selected time, oldest first. "
                            "Lags, rolling statistics, weather changes, dew point depression and month features are calculated automatically.")
-                previous = previous_weather_fields(bounds, sample, revision)
+                previous = previous_weather_fields(bounds, defaults, revision)
                 st.caption("Rainfall features use the preceding hours. Rainfall entered for the selected hour is recorded separately.")
                 derived = st.empty()
-            submitted = st.form_submit_button("Predict Rainfall", type="primary", disabled=day is None or hour is None)
+            submitted = st.form_submit_button("Predict Rainfall", type="primary", disabled=selected_at is None)
 
+        error = None
         if submitted:
-            selected_at = pd.Timestamp(datetime.combine(day, hour), tz=TIMEZONE)
+            st.session_state.manual_draft = {"readings": [*previous.to_dict("records"), readings]}
             try:
                 with st.spinner("Scoring the manual readings…"):
                     submit_prediction(location, selected_at, readings, previous)
             except (FeatureError, ModelError) as exc:
-                st.error(str(exc))
+                error = str(exc)
 
-        result = st.session_state.get("manual_prediction")
-        if result is not None:
+        saved = st.session_state.get("manual_prediction")
+        result = saved if saved and saved.location == location and saved.selected_at == selected_at and not error else None
+        values = st.session_state.manual_result_readings if result else {}
+        rainfall = values.get("rain")
+        reports_rain = rainfall is not None and rainfall > 0
+        with overview:
+            show_overview(
+                location, selected_at if selected_at is not None else now, values,
+                ("Rain in entered readings", "🌧") if reports_rain else ("Manual weather readings", "✎"),
+                result, scene_for(result, reported_rain="entered_rain" if reports_rain else None, empty="waiting"),
+                rainfall=rainfall, rain_label="Entered rainfall · 1 hour", error=error,
+                note="Weather from the last submission" if result else None,
+            )
+            if saved:
+                st.page_link("prediction_comparison.py", label="Compare model results", icon=":material/compare:")
+        if saved is not None:
             with derived.container():
                 st.caption("Features calculated for the last manual prediction")
-                calculated = result.row.loc[:, ENGINEERED].iloc[0].rename("Value").rename_axis("Feature")
+                calculated = saved.row.loc[:, ENGINEERED].iloc[0].rename("Value").rename_axis("Feature")
                 st.dataframe(calculated.reset_index(), hide_index=True, height=230)
-            details, illustration = st.columns([1, 1.8], gap="medium", vertical_alignment="center")
-            with details:
-                st.markdown(f"**Last manual prediction** · {result.location.name} · {result.selected_at:%d %b %Y, %H:%M} MYT")
-                show_risk(result)
-                st.page_link("prediction_comparison.py", label="Compare model results", icon=":material/compare:")
-            with illustration:
-                show_recommendation(scene_for(result, now), key="manual-laundry-recommendation")

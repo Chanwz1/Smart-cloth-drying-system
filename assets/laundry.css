@@ -20,6 +20,8 @@
   padding: 0;
   text-wrap: balance;
 }
+.laundry-copy .laundry-context { margin: .45rem 0 0; letter-spacing: 0; font-weight: 550; }
+.laundry-context:empty { display: none; }
 .laundry-scene {
   display: block; width: min(100%, var(--laundry-art-width, 860px)); height: auto; min-width: 0;
   margin-inline: auto; aspect-ratio: 720 / 365;
@@ -27,38 +29,78 @@
               linear-gradient(to bottom, transparent, #000 8%, #000 82%, transparent);
   mask-composite: intersect;
 }
-.storm-sky, .storm-clouds, .rain-layer, .door-light { opacity: 0; transition: opacity .7s ease; }
-.day-sun, .day-clouds { transition: opacity .7s ease; }
+.laundry-hero[data-period="morning"] {
+  --sky-top: #a4d1ec; --sky-horizon: #fdf1d7; --sun-x: -42px; --sun-y: 44px; --sun-color: #ffeabc;
+}
+.laundry-hero[data-period="afternoon"] {
+  --sky-top: #72bce9; --sky-horizon: #e9f7ec; --sun-x: 5px; --sun-y: -16px; --sun-color: #ffe08a;
+}
+.laundry-hero[data-period="evening"] {
+  --sky-top: #68639e; --sky-horizon: #ffb079; --sun-x: -58px; --sun-y: 117px; --sun-color: #ffb87b;
+  --cloud-color: #f2c4cb; --lawn-near: #79a794; --lawn-far: #b4bd9a; --hills: #aba898;
+  --house-front: #e4c8bb; --house-side: #c4b9b8; --window: #ffe0a2;
+  --storm-top: #535575; --storm-horizon: #a191ab; --storm-cloud-color: #494b65;
+}
+.laundry-hero[data-period="night"] {
+  --sky-top: #11213e; --sky-horizon: #445a85; --cloud-color: #6983a4;
+  --lawn-near: #31566a; --lawn-far: #648488; --hills: #4d6c80;
+  --house-front: #a5acbf; --house-side: #818da6; --window: #ffd184;
+  --storm-top: #101c36; --storm-horizon: #465573; --storm-cloud-color: #283854;
+}
+.sky-top { stop-color: var(--sky-top, #96d1f2); }
+.sky-horizon { stop-color: var(--sky-horizon, #ebf8ec); }
+.storm-top { stop-color: var(--storm-top, #6e8dae); }
+.storm-horizon { stop-color: var(--storm-horizon, #c6d5e1); }
+.lawn-near { stop-color: var(--lawn-near, #80bea9); }
+.lawn-far { stop-color: var(--lawn-far, #b9ddc0); }
+.laundry-scene stop { transition: stop-color 1.25s ease; }
+.yard-hills { fill: var(--hills, #b1d8c5); }
+.house-front { fill: var(--house-front, #f0eee1); }
+.house-side { fill: var(--house-side, #dce5df); }
+.window-glow { fill: var(--window, #d4e8e9); }
+.sun-face { fill: var(--sun-color, #ffe4a0); }
+:is(.yard-hills, .house-front, .house-side, .window-glow, .sun-face) { transition: fill 1.25s ease; }
+.storm-sky, .storm-clouds, .rain-layer, .door-light, .night-stars, .night-moon { opacity: 0; transition: opacity .7s ease; }
+.day-sun { transform: translate(var(--sun-x, 0), var(--sun-y, 0)); transition: opacity .7s ease, transform 1.25s ease; }
+.day-clouds { fill: var(--cloud-color, #fff); transition: opacity .7s ease, fill 1.25s ease; }
+.laundry-hero[data-period="night"] .day-sun { opacity: 0; }
+.laundry-hero[data-period="night"] :is(.night-stars, .night-moon) { opacity: 1; }
 .storm-clouds { transform: translateX(-12px); transition: transform .8s ease, opacity .6s ease; }
+.storm-clouds { fill: var(--storm-cloud-color, #526e8a); }
 .laundry-hero:is([data-weather="storm"], [data-weather="rain"]) .storm-sky { opacity: 1; }
 .laundry-hero:is([data-weather="storm"], [data-weather="rain"]) path.storm-sky { opacity: .72; }
 .laundry-hero:is([data-weather="storm"], [data-weather="rain"]) .storm-clouds { opacity: 1; transform: translateX(0); }
 .laundry-hero:is([data-weather="storm"], [data-weather="rain"]) :is(.day-sun, .day-clouds) { opacity: 0; }
-.laundry-hero[data-weather="storm"] .rain-layer { opacity: .86; transition-delay: .72s; }
 .laundry-hero[data-weather="rain"] :is(.storm-sky, .storm-clouds, .rain-layer, .day-sun, .day-clouds) {
   transition-duration: .16s;
 }
 .laundry-hero[data-weather="rain"] .rain-layer { opacity: 1; }
-.laundry-hero[data-stage="sheltered"] .door-light { opacity: 1; }
+.laundry-hero:is([data-stage="sheltered"], [data-stage="hanging"], [data-period="night"]) .door-light { opacity: 1; }
 .laundry-hero[data-stage="sheltered"] .garment { opacity: 0; }
 
 .sun-rays, .garment-sway, .collector-leg { transform-box: fill-box; }
 .sun-rays { transform-origin: center; animation: sun-turn 26s linear infinite; }
+.star { animation: star-shimmer 4.5s ease-in-out infinite alternate; }
+.star:nth-child(2n) { animation-delay: -2s; }
+.star:nth-child(3n) { animation-delay: -3.4s; }
 .day-clouds { animation: clouds-drift 11s ease-in-out infinite alternate; }
 .garment-sway { transform-origin: center top; animation: garment-sway 3.5s ease-in-out infinite alternate; }
 [data-colour="gold"] .garment-sway { animation-delay: -1.8s; }
 [data-colour="coral"] .garment-sway { animation-delay: -1s; animation-duration: 4.1s; }
 .rain-streaks { animation: rain-fall .95s linear infinite; }
 .rain-streaks-late { animation-delay: -.48s; }
-.laundry-hero[data-weather="dry"] .rain-streaks,
+.laundry-hero:not([data-weather="rain"]) .rain-streaks,
+.laundry-hero:not([data-period="night"]) .star,
+.laundry-hero[data-period="night"] .sun-rays,
 .laundry-hero:not([data-weather="dry"]) :is(.sun-rays, .day-clouds) { animation-play-state: paused; }
 .laundry-hero[data-stage="sheltered"] .garment-sway { animation-play-state: paused; }
 .collector, .basket-cloth, .arm-reach { opacity: 0; }
-.laundry-hero[data-stage="collecting"] .collector-body { animation: walk-bob .4s ease-in-out infinite alternate; }
-.laundry-hero[data-stage="collecting"] .collector-leg { transform-origin: center top; animation: walk-leg .4s ease-in-out infinite alternate; }
-.laundry-hero[data-stage="collecting"] .collector-leg.second { animation-direction: alternate-reverse; }
+.laundry-hero:is([data-stage="collecting"], [data-stage="hanging"]) .collector-body { animation: walk-bob .4s ease-in-out infinite alternate; }
+.laundry-hero:is([data-stage="collecting"], [data-stage="hanging"]) .collector-leg { transform-origin: center top; animation: walk-leg .4s ease-in-out infinite alternate; }
+.laundry-hero:is([data-stage="collecting"], [data-stage="hanging"]) .collector-leg.second { animation-direction: alternate-reverse; }
 
 @keyframes sun-turn { to { transform: rotate(360deg); } }
+@keyframes star-shimmer { from { opacity: .36; } to { opacity: 1; } }
 @keyframes clouds-drift { to { transform: translateX(22px); } }
 @keyframes garment-sway { from { transform: rotate(-3deg); } to { transform: rotate(4deg); } }
 @keyframes walk-bob { to { transform: translateY(-2px); } }

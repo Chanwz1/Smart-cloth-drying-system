@@ -2,6 +2,11 @@
 base = "light"
 primaryColor = "#2177b9"
 backgroundColor = "#f4f9ff"
-secondaryBackgroundColor = "#e9f3fc"
-textColor = "#16334d"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#16324a"
+showWidgetBorder = true
 font = "sans serif"
+
+[theme.sidebar]
+backgroundColor = "#e9f3fc"
+secondaryBackgroundColor = "#ffffff"

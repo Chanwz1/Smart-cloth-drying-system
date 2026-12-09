@@ -1,4 +1,4 @@
-"""Current weather and independent time-based laundry planning."""
+"""Automatic prediction and the shared weather overview."""
 
 from dataclasses import dataclass
 from datetime import time
@@ -98,46 +98,52 @@ def reading(value: float | None, unit: str, decimals: int = 0) -> str:
     return f"{value:.{decimals}f}{separator}{unit}"
 
 
-def show_current_conditions(location: Location, weather: Weather | None, now: pd.Timestamp) -> None:
-    current = weather.current if weather else {}
-    code = current.get("weather_code")
-    condition, icon = CONDITIONS.get(code, ("Conditions unavailable", "☁"))
-    if code in (0, 1) and current.get("is_day") == 0:
-        icon = "☾"
-    elif code not in CONDITIONS and weather and weather.reports_rain:
-        condition, icon = "Rain reported", "🌧"
-    temperature = reading(current.get("temperature_2m"), "°")
-    st.html(f'<div class="live-observation"><div class="live-place">{escape(location.name)}</div>'
-            f'<time datetime="{now.isoformat()}">{now:%d %b %Y · %H:%M} MYT</time>'
-            f'<div class="live-temperature" aria-label="{escape(temperature)} Celsius">{escape(temperature)}</div>'
-            f'<div class="live-condition"><span aria-hidden="true">{icon}</span>{condition}</div></div>')
-    if weather and weather.current_at is not None:
-        st.caption(f"Open-Meteo reading at {weather.current_at:%H:%M} MYT")
-
-
-def show_weather_strip(weather: Weather) -> None:
-    rain_label = "Current rainfall"
-    if weather.current_interval_minutes:
-        rain_label += f" · {weather.current_interval_minutes} min"
+def show_weather_strip(values: dict, rainfall: float | None, rain_label: str) -> None:
     items = (
-        ("Relative humidity", reading(weather.current.get("relative_humidity_2m"), "%")),
-        ("Wind speed", reading(weather.current.get("wind_speed_10m"), "km/h", 1)),
-        ("Cloud cover", reading(weather.current.get("cloud_cover"), "%")),
-        (rain_label, reading(weather.current_rain, "mm", 2)),
+        ("Relative humidity", reading(values.get("relative_humidity_2m"), "%")),
+        ("Wind speed", reading(values.get("wind_speed_10m"), "km/h", 1)),
+        ("Cloud cover", reading(values.get("cloud_cover"), "%")),
+        (rain_label, reading(rainfall, "mm", 2)),
     )
     st.html('<dl class="weather-strip">' + "".join(f'<div><dt>{label}</dt><dd>{value}</dd></div>' for label, value in items) + '</dl>')
 
 
-def scene_for(snapshot: PredictionSnapshot | None, now: pd.Timestamp) -> str:
+def scene_for(snapshot: PredictionSnapshot | None, *, reported_rain: str | None = None,
+              empty: str = "unavailable") -> str:
+    if reported_rain:
+        return reported_rain
     if snapshot is None:
-        return "unavailable"
-    if (snapshot.source == CURRENT_SOURCE and snapshot.row.index[0] == now.floor("h")
-            and snapshot.weather.reports_rain):
-        return "currently_raining"
+        return empty
     return "warning_transition" if snapshot.risk.high_risk else "outside_safe"
 
 
-def show_current_section(now: pd.Timestamp) -> Location:
+def show_overview(location: Location, timestamp: pd.Timestamp, values: dict, condition: tuple[str, str],
+                  snapshot: PredictionSnapshot | None, scene: str, *, rainfall: float | None = None,
+                  rain_label: str, note: str | None = None, error: str | None = None,
+                  result_note: str | None = None, live: bool = False) -> None:
+    detail, illustration = st.columns([1, 2.05], gap="medium", vertical_alignment="center")
+    with detail:
+        label, icon = condition
+        temperature = reading(values.get("temperature_2m"), "°")
+        temperature_label = "Temperature unavailable" if temperature == "—" else f"{temperature} Celsius"
+        st.html(f'<div class="live-observation"><div class="live-place">{escape(location.name)}</div>'
+                f'<time datetime="{timestamp.isoformat()}">{timestamp:%d %b %Y · %H:%M} MYT</time>'
+                f'<div class="live-temperature" aria-label="{escape(temperature_label)}">{temperature}</div>'
+                f'<div class="live-condition"><span aria-hidden="true">{icon}</span>{label}</div></div>')
+        if note:
+            st.caption(note)
+        if error:
+            st.error(error)
+        if snapshot:
+            if result_note:
+                st.caption(result_note)
+            show_risk(snapshot)
+    with illustration:
+        show_recommendation(scene, timestamp, live=live)
+    show_weather_strip(values, rainfall, rain_label)
+
+
+def show_current_section(now: pd.Timestamp) -> None:
     with st.container(key="live-weather"):
         st.subheader("Current Weather Prediction")
         with st.container(key="weather-controls"):
@@ -156,28 +162,27 @@ def show_current_section(now: pd.Timestamp) -> Location:
         snapshot = st.session_state.get("current_prediction")
         if snapshot is not None and snapshot.location != location:
             snapshot = None
-        detail, illustration = st.columns([1, 2.05], gap="medium", vertical_alignment="center")
-        with detail:
-            show_current_conditions(location, weather, now)
-            error = st.session_state.get("current_error")
-            if error:
-                st.error(error)
-            if snapshot:
-                if error or snapshot.row.index[0] != now.floor("h"):
-                    st.caption("Last successful current prediction")
-                show_risk(snapshot)
-        with illustration:
-            show_recommendation(scene_for(snapshot, now), key="live-laundry-recommendation")
-        if weather:
-            show_weather_strip(weather)
-    return location
+        values = weather.current if weather else {}
+        rain_reported = bool(weather and weather.reports_rain)
+        code = values.get("weather_code")
+        condition = CONDITIONS.get(code, ("Rain reported", "🌧") if rain_reported else ("Conditions unavailable", "☁"))
+        if code in (0, 1) and values.get("is_day") == 0:
+            condition = (condition[0], "☾")
+        rain_label = "Current rainfall"
+        if weather and weather.current_interval_minutes:
+            rain_label += f" · {weather.current_interval_minutes} min"
+        error = st.session_state.get("current_error")
+        fresh_rain = rain_reported and weather.fetched_at.floor("h") == now.floor("h")
+        show_overview(
+            location, now, values, condition, snapshot,
+            scene_for(snapshot, reported_rain="currently_raining" if fresh_rain else None),
+            rainfall=weather.current_rain if weather else None, rain_label=rain_label,
+            note=f"Open-Meteo reading at {weather.current_at:%H:%M} MYT" if weather and weather.current_at else None,
+            error=error, result_note="Last successful current prediction"
+            if snapshot and (error or snapshot.selected_at != now.floor("h")) else None,
+            live=True,
+        )
 
 
 def main() -> None:
-    from manual_prediction import show_manual_prediction
-
-    st.html('<div class="smart-laundry-brand"><h1>Smart Laundry</h1>'
-            '<p>Rainfall Prediction-Based Smart Clothes Drying System</p></div>')
-    now = pd.Timestamp.now(tz=TIMEZONE)
-    location = show_current_section(now)
-    show_manual_prediction(location, now)
+    show_current_section(pd.Timestamp.now(tz=TIMEZONE))

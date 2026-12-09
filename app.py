@@ -2,6 +2,7 @@
 
 import streamlit as st
 
+import manual_prediction
 import weather_prediction
 from config import ROOT
 
@@ -30,14 +31,23 @@ def about() -> None:
 def app() -> None:
     st.set_page_config(page_title="Smart Laundry", page_icon="☀️", layout="wide", initial_sidebar_state="collapsed")
     st.html(ROOT / "assets" / "dashboard.css")
+    automatic = st.Page(weather_prediction.main, title="Weather Prediction", icon=":material/rainy:", default=True)
+    manual = st.Page(manual_prediction.main, title="Manual Prediction", url_path="manual-prediction", visibility="hidden")
     page = st.navigation([
-        st.Page(weather_prediction.main, title="Weather Prediction", icon=":material/rainy:", default=True),
+        automatic,
+        manual,
         st.Page("prediction_comparison.py", title="Prediction Comparison", icon=":material/compare:", url_path="prediction-comparison"),
         st.Page("model_performance.py", title="Model Performance", icon=":material/analytics:", url_path="model-performance"),
         st.Page("weather_trends.py", title="Weather Trends", icon=":material/show_chart:", url_path="weather-trends"),
         st.Page(about, title="About", icon=":material/info:", url_path="about"),
     ], position="sidebar")
     _navigation_controls(key="navigation-drawer-controls")
+    if page in (automatic, manual):
+        st.html('<div class="smart-laundry-brand"><h1>Smart Laundry</h1>'
+                '<p>Rainfall Prediction-Based Smart Clothes Drying System</p></div>')
+        with st.container(key="prediction-modes", horizontal=True, gap="small"):
+            st.page_link(automatic, label="Automatic Prediction", icon=":material/cloud:")
+            st.page_link(manual, label="Manual Prediction", icon=":material/edit_note:")
     page.run()
 
 

@@ -5,22 +5,21 @@ const pickups = [
     { colour: "gold", time: 0.42, drop: "translate(10px, 78px) scale(.38)" },
     { colour: "blue", time: 0.60, drop: "translate(10px, 85px) scale(.38)" },
 ];
+const context = {
+    warning_transition: "Next-hour forecast · Rain risk is high",
+    outside_safe: "Next-hour forecast · Rain risk is low",
+    currently_raining: "Current conditions · Rain reported by Open-Meteo",
+    entered_rain: "Manual conditions · Rainfall entered for this hour",
+};
 
-function collect(scene, reduceMotion) {
-    if (reduceMotion) {
-        scene.dataset.stage = "sheltered";
-        return [];
-    }
-
-    scene.dataset.stage = "collecting";
+function clothesSequence(scene) {
     const timings = { duration, fill: "both" };
     const walk = [
         [0, 510, 0], [.10, 510, 0], [.17, 410, 1], [.23, 324, 1], [.31, 324, 1],
         [.41, 224, 1], [.49, 224, 1], [.59, 124, 1], [.67, 124, 1],
-        [.91, 590, 1], [1, 626, 0],
+        [.93, 608, 1], [1, 630, 0],
     ].map(([offset, x, opacity]) => ({ offset, transform: `translate(${x}px, 306px)`, opacity }));
     const travel = scene.querySelector(".collector").animate(walk, timings);
-    travel.onfinish = () => { scene.dataset.stage = "sheltered"; };
     const animations = [travel];
     const reach = [{ offset: 0, opacity: 0 }];
 
@@ -50,34 +49,68 @@ function collect(scene, reduceMotion) {
     return animations;
 }
 
-export default function ({ data, parentElement }) {
-    const scene = parentElement.querySelector(".laundry-hero");
-    scene.querySelector("h2").textContent = data.message;
+function applyRecommendation(scene, data) {
+    const heading = scene.querySelector("h2");
+    if (heading.textContent !== data.message) heading.textContent = data.message;
+    const caption = scene.querySelector(".laundry-context");
+    const description = context[data.state] ?? "";
+    if (caption.textContent !== description) caption.textContent = description;
     scene.dataset.state = data.state;
-    const weather = { warning_transition: "storm", currently_raining: "rain" }[data.state] ?? "dry";
+    const weather = { warning_transition: "storm", currently_raining: "rain", entered_rain: "rain" }[data.state] ?? "dry";
     const previousWeather = scene.dataset.weather;
     if (weather === previousWeather) return;
 
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const oldAnimations = instances.get(scene) ?? [];
-    // Commit the dry pose before the first storm so the CSS layers can transition.
-    scene.getBoundingClientRect();
     scene.dataset.weather = weather;
-
-    if (weather === "dry") {
-        oldAnimations.forEach(animation => animation.cancel());
-        instances.delete(scene);
-        scene.dataset.stage = "outdoors";
-        if (!reduced) {
-            scene.querySelectorAll(".garment").forEach(garment => garment.animate(
-                [{ opacity: .15 }, { opacity: 1 }], { duration: 560, easing: "ease-out" }
-            ));
+    const dry = weather === "dry";
+    let animations = instances.get(scene);
+    const finish = () => {
+        scene.dataset.stage = dry ? "outdoors" : "sheltered";
+        if (dry) {
+            animations?.forEach(animation => animation.cancel());
+            instances.delete(scene);
         }
+    };
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) {
+        animations?.forEach(animation => animation.cancel());
+        instances.delete(scene);
+        finish();
         return;
     }
+    if (!animations) {
+        if (dry) {
+            finish();
+            return;
+        }
+        animations = clothesSequence(scene);
+        instances.set(scene, animations);
+    }
+    const [travel] = animations;
+    if (!dry && scene.dataset.stage === "sheltered") return;
+    scene.dataset.stage = dry ? "hanging" : "collecting";
+    travel.onfinish = finish;
+    for (const animation of animations) {
+        animation.updatePlaybackRate(dry ? -1.35 : weather === "rain" ? 1.8 : 1);
+        animation.play();
+    }
+}
 
-    const animations = previousWeather === "dry" ? collect(scene, reduced) : oldAnimations;
-    // A live rain report speeds up the same collection sequence, even mid-transition.
-    animations.forEach(animation => animation.updatePlaybackRate(weather === "rain" ? 1.8 : 1));
-    instances.set(scene, animations);
+export default function ({ data, parentElement }) {
+    const scene = parentElement.querySelector(".laundry-hero");
+    const initial = !scene.dataset.period;
+    scene.dataset.period = data.period;
+    if (initial) scene.getBoundingClientRect(); // Set the sky before transitioning into the weather state.
+    applyRecommendation(scene, data);
+
+    if (!data.timezone) return;
+    // Update the lighting while the page stays open without refreshing weather or the prediction.
+    const malaysiaHour = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: data.timezone });
+    function updateLighting() {
+        const hour = Number(malaysiaHour.format(new Date()));
+        const [, period] = data.periodStarts.find(([start]) => hour >= start);
+        if (scene.dataset.period !== period) scene.dataset.period = period;
+    }
+    updateLighting();
+    const clock = setInterval(updateLighting, 15000);
+    return () => clearInterval(clock);
 }

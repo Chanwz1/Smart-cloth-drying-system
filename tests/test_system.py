@@ -193,7 +193,21 @@ class InterfaceTests(unittest.TestCase):
                 self.assertFalse(app.exception)
                 components = self.scenes(app)
                 self.assertEqual(len(components), 1)
-                self.assertEqual(json.loads(components[0].proto.json), {"state": state, "message": message})
+                from laundry_animation import PERIOD_STARTS, time_of_day
+                self.assertEqual(json.loads(components[0].proto.json), {
+                    "state": state, "message": message, "period": time_of_day(now),
+                    "timezone": TIMEZONE, "periodStarts": [list(period) for period in PERIOD_STARTS],
+                })
+
+    def test_laundry_periods_use_malaysia_time(self):
+        from laundry_animation import time_of_day
+
+        boundaries = {"05:59": "night", "06:00": "morning", "11:59": "morning", "12:00": "afternoon",
+                      "17:59": "afternoon", "18:00": "evening", "19:59": "evening", "20:00": "night"}
+        for clock, expected in boundaries.items():
+            with self.subTest(clock=clock):
+                stamp = pd.Timestamp(f"2025-09-01 {clock}", tz=TIMEZONE).tz_convert("UTC")
+                self.assertEqual(time_of_day(stamp), expected)
 
     def test_disagreement_does_not_change_the_selected_illustration(self):
         now = pd.Timestamp.now(tz=TIMEZONE)
@@ -223,12 +237,17 @@ class InterfaceTests(unittest.TestCase):
         with patch("weather_api.fetch_weather", return_value=current) as live:
             app = AppTest.from_file(str(ROOT / "app.py")).run(timeout=20)
             baseline = app.session_state.current_prediction
+            self.assertFalse(app.number_input)
+            self.navigate(app, "manual-prediction")
+            self.assertFalse(app.exception)
+            self.assertIn("Manual Rainfall Prediction", [heading.value for heading in app.subheader])
+            self.assertEqual(len(self.scenes(app)), 1)
             app.button[-1].click().run(timeout=20)
             self.assertIn("Enter all twelve", app.error[0].value)
-            app.selectbox[1].select(LOCATIONS[2]).run(timeout=20)
-            app.button[1].click().run(timeout=20)
+            app.selectbox[0].select(LOCATIONS[2]).run(timeout=20)
+            app.button[0].click().run(timeout=20)
             self.assertEqual(app.date_input[0].value.isoformat(), "2025-09-01")
-            self.assertEqual(app.selectbox[2].value, time(15))
+            self.assertEqual(app.selectbox[1].value, time(15))
             self.assertEqual(len(app.number_input), 12)
             self.assertAlmostEqual(app.number_input[0].value, 31.6)
             app.number_input[0].set_value(32.0)
@@ -245,8 +264,15 @@ class InterfaceTests(unittest.TestCase):
             self.assertEqual(set(predictions), set(MODEL_FILES))
             self.assertEqual(issues, {})
             self.assertIs(app.session_state.current_prediction, baseline)
-            self.assertEqual(len(self.scenes(app)), 2)
-            app.button[2].click().run(timeout=20)
+            self.assertEqual(json.loads(self.scenes(app)[0].proto.json)["period"], "afternoon")
+            app.selectbox[1].select(time(22)).run(timeout=20)
+            scene = json.loads(self.scenes(app)[0].proto.json)
+            self.assertEqual((scene["period"], scene["state"]), ("night", "waiting"))
+            self.navigate(app, "main")
+            self.assertFalse(app.number_input)
+            self.navigate(app, "manual-prediction")
+            self.assertEqual(app.number_input[0].value, 32.0)
+            app.button[1].click().run(timeout=20)
             self.assertTrue(all(field.value is None for field in app.number_input))
             self.assertIs(app.session_state.manual_prediction, snapshot)
             with patch("prediction.load_comparison_models", side_effect=AssertionError("The saved manual scores should be reused")):

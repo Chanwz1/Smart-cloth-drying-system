@@ -1,15 +1,20 @@
 """Mount a single clothesline scene and send it the latest recommendation."""
 
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
 import streamlit as st
 
-from config import ROOT
+from config import ROOT, TIMEZONE
 
 ASSETS = ROOT / "assets"
+PERIOD_STARTS = ((20, "night"), (18, "evening"), (12, "afternoon"), (6, "morning"), (0, "night"))
 MESSAGES = {
-    "waiting": "Find a good time to dry your clothes.",
+    "waiting": "Enter weather readings to get a laundry recommendation.",
     "outside_safe": "Low rainfall risk. Clothes can remain outside.",
     "warning_transition": "High rainfall risk. Bring the clothes indoors.",
     "currently_raining": "It is currently raining. Avoid outdoor drying.",
+    "entered_rain": "Rain in the entered conditions. Avoid outdoor drying.",
     "unavailable": "Laundry recommendation unavailable",
 }
 
@@ -18,7 +23,7 @@ _scene = st.components.v2.component(
     html=(
         '<section class="laundry-hero" data-weather="dry" data-stage="outdoors">'
         '<div class="laundry-copy" role="status" aria-live="polite" aria-atomic="true">'
-        '<p>Laundry recommendation</p><h2></h2></div>'
+        '<p>Laundry recommendation</p><h2></h2><p class="laundry-context"></p></div>'
         f'{(ASSETS / "laundry-scene.svg").read_text(encoding="utf-8")}</section>'
     ),
     css=(ASSETS / "laundry.css").read_text(encoding="utf-8"),
@@ -26,5 +31,15 @@ _scene = st.components.v2.component(
 )
 
 
-def show_recommendation(state: str, *, key: str = "laundry-recommendation") -> None:
-    _scene(key=key, data={"state": state, "message": MESSAGES[state]})
+def time_of_day(timestamp: datetime) -> str:
+    hour = timestamp.astimezone(ZoneInfo(TIMEZONE)).hour
+    return next(period for start, period in PERIOD_STARTS if hour >= start)
+
+
+def show_recommendation(state: str, timestamp: datetime, *, live: bool = False) -> None:
+    data = {
+        "state": state, "message": MESSAGES[state], "period": time_of_day(timestamp),
+    }
+    if live:
+        data.update(timezone=TIMEZONE, periodStarts=PERIOD_STARTS)
+    _scene(key="laundry-recommendation", data=data)

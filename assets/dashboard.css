@@ -1,3 +1,111 @@
+:root {
+  --input-surface: #fff;
+  --input-border: #788ca2;
+  --input-text: #16324a;
+  --input-muted: #52657a;
+  --input-focus: #2563eb;
+  --input-hover: #f1f5f9;
+  --input-selected: #dbeafe;
+  --input-disabled: #e7edf3;
+}
+
+/* Native widget shells, including the Base Web markup used by older Streamlit releases. */
+:is([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) [role="group"]:has(> input[role="combobox"], > [data-testid="stMultiSelectTagsContainer"]),
+:is([data-testid="stDateInputField"], [data-testid="stTimeInputTimeDisplay"], [data-testid="stNumberInputContainer"],
+    [data-testid="stTextInputRootElement"], [data-testid="stTextAreaRootElement"]),
+:is([data-testid="stSelectbox"], [data-testid="stMultiSelect"], [data-testid="stDateInput"], [data-testid="stTimeInput"],
+    [data-testid="stNumberInput"], [data-testid="stTextInput"], [data-testid="stTextArea"])
+  :is([data-baseweb="select"] > div, [data-baseweb="input"], [data-baseweb="textarea"]) {
+  background-color: var(--input-surface);
+  border-color: var(--input-border);
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1px var(--input-border);
+  color: var(--input-text);
+
+  &:hover { background-color: var(--input-hover); }
+  &:focus-within, &:has([aria-expanded="true"]), &[aria-expanded="true"] {
+    border-color: var(--input-focus);
+    box-shadow: inset 0 0 0 1px var(--input-focus);
+    outline: 2px solid var(--input-focus);
+    outline-offset: 1px;
+  }
+  &:is([aria-disabled="true"], [data-disabled="true"], :has(input:disabled, textarea:disabled)) {
+    background-color: var(--input-disabled);
+    border-color: #a1b0c0;
+    box-shadow: inset 0 0 0 1px #a1b0c0;
+    color: var(--input-muted);
+  }
+}
+
+[data-testid="stWidgetLabel"] { color: var(--input-text); }
+[data-testid="stWidgetLabel"]:is([disabled], [aria-disabled="true"]),
+[data-testid="stApp"] :is(input, textarea):disabled { color: var(--input-muted); }
+[data-testid="stApp"] :is(input, textarea)::placeholder { color: var(--input-muted); opacity: 1; }
+:is([data-testid="stDateInputField"], [data-testid="stTimeInputTimeDisplay"]) [data-placeholder] { color: var(--input-muted); }
+:is([data-testid="stSelectbox"], [data-testid="stMultiSelect"], [data-testid="stNumberInput"],
+    [data-testid="stDateInput"], [data-testid="stTimeInput"]) button:not(:disabled) { color: var(--input-text); }
+:is([data-testid="stSelectbox"], [data-testid="stMultiSelect"], [data-testid="stDateInput"], [data-testid="stTimeInput"])
+  :is(button:not(:disabled), [data-baseweb="select"]) svg { color: var(--input-text); }
+
+/* The segmented date field has a native calendar popup but may omit its icon. */
+[data-testid="stDateInputField"]:not(:has(svg, button)) {
+  position: relative;
+  padding-inline-end: 2.25rem;
+}
+[data-testid="stDateInputField"]:not(:has(svg, button))::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: .75rem;
+  inset-block-start: 50%;
+  width: 1rem;
+  height: 1rem;
+  transform: translateY(-50%);
+  background-color: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M16 3v4M8 3v4M3 10h18'/%3E%3C/svg%3E") center / contain no-repeat;
+  pointer-events: none;
+}
+
+/* Popups render outside the app container. */
+:is([data-trigger="ComboBox"]:has([role="listbox"]), [data-baseweb="popover"]:has([role="listbox"]),
+    [data-testid="stDateInputCalendar"], [data-baseweb="calendar"]) {
+  background-color: var(--input-surface);
+  color: var(--input-text);
+  border-radius: 9px;
+  box-shadow: 0 0 0 1px var(--input-border), 0 5px 16px #16324a1a;
+}
+[role="listbox"] [role="option"],
+:is([data-testid="stDateInputCalendar"], [data-baseweb="calendar"]) :is(button, [role="button"]) {
+  color: var(--input-text);
+  border-radius: 6px;
+
+  &:hover { background-color: var(--input-hover); }
+  &:is([aria-selected="true"], [data-selected="true"], [aria-pressed="true"]) { background-color: var(--input-selected); }
+  &:is(:focus-visible, [data-focused="true"]) { outline: 2px solid var(--input-focus); outline-offset: -2px; }
+  &:is(:disabled, [aria-disabled="true"], [data-disabled="true"]) {
+    color: var(--input-muted);
+    background-color: var(--input-disabled);
+  }
+}
+[role="listbox"] [role="option"] > div:first-child { background-color: transparent; }
+
+:is([data-testid="stRadio"], [data-testid="stCheckbox"], [data-testid="stToggle"]) label:has(input:is([type="radio"], [type="checkbox"])) {
+  border-radius: 6px;
+
+  & :is([data-testid="stWidgetLabel"], [data-testid="stMarkdownContainer"]) { color: var(--input-text); }
+  &:not(:has(input:disabled)):hover { background-color: var(--input-hover); }
+  &:has(input:focus-visible) { outline: 2px solid var(--input-focus); outline-offset: 2px; }
+  &:has(input:disabled) :is([data-testid="stWidgetLabel"], [data-testid="stMarkdownContainer"]) { color: var(--input-muted); }
+}
+[data-testid="stRadioOption"]:has(input:not(:checked)) > div > div > div:first-child,
+[data-testid="stCheckbox"] > label:has(input:not(:checked):not([role="switch"])) > div:first-of-type {
+  border-color: var(--input-border);
+  background-color: var(--input-surface);
+}
+[data-testid="stRadioOption"]:has(input:disabled) > div > div > div:first-child,
+[data-testid="stCheckbox"] > label:has(input:disabled:not(:checked)) > div:first-of-type {
+  background-color: var(--input-disabled);
+}
+
 .block-container { max-width: 1360px; padding-top: 2.8rem; padding-bottom: 2.5rem; }
 .block-container h1 { font-size: clamp(1.65rem, 3.3vw, 2.55rem); letter-spacing: -.035em; }
 [data-testid="stApp"]:has(.smart-laundry-brand) {
@@ -6,27 +114,44 @@
 }
 .smart-laundry-brand h1 { padding: 0; margin: 0; font-size: clamp(1.85rem, 3.2vw, 2.5rem); letter-spacing: -.045em; }
 .smart-laundry-brand p { color: #48677c; margin: .25rem 0 .2rem; font-size: .92rem; }
-.st-key-live-weather h2, .st-key-laundry-planner h2 { padding-top: 0; padding-bottom: 0; letter-spacing: -.028em; }
+.st-key-live-weather h2, .st-key-manual-weather h2 { padding-top: 0; padding-bottom: 0; letter-spacing: -.028em; }
+.st-key-prediction-modes { border-bottom: 1px solid #cee2eb; padding-bottom: .65rem; }
+.st-key-prediction-modes a {
+  color: #285972; background: #f5fbfe; border: 1px solid #cde2ed;
+  border-radius: .65rem; padding: .5rem .7rem;
+}
+.st-key-prediction-modes a:hover { background: #e4f3fa; color: #134c6c; }
+.block-container:has(.st-key-live-weather) .st-key-prediction-modes a:not([href$="manual-prediction"]),
+.block-container:has(.st-key-manual-weather) .st-key-prediction-modes a[href$="manual-prediction"] {
+  background: #dceef8; border-color: #90bdd4; color: #134c6c; font-weight: 700;
+}
 .st-key-weather-controls { max-width: 29rem; }
-.st-key-laundry-planner { border-top: 1px solid #ccdfeb; padding-top: 1.65rem; margin-top: .6rem; --laundry-art-width: 660px; }
 .live-observation { font-variant-numeric: tabular-nums; }
 .live-place { font-size: clamp(1.35rem, 2.6vw, 2rem); font-weight: 730; letter-spacing: -.035em; }
 .live-observation time { display: block; color: #42637b; font-size: .88rem; margin: .08rem 0 .65rem; }
 .live-temperature { color: #153a54; font-size: clamp(3.5rem, 7vw, 5.75rem); font-weight: 730; line-height: .98; letter-spacing: -.068em; }
 .live-condition { display: flex; align-items: center; gap: .52rem; margin-top: .38rem; color: #315872; font-size: 1.13rem; }
 .live-condition span { color: #29799b; font-size: 1.25em; }
-:is([data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"] button) {
-  position: relative; background: #eaf5fb; color: #17455e; border-radius: 10px; min-width: 2.35rem; min-height: 2.35rem;
+:is([data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"] button, [data-testid="stSidebarCollapseButton"] button) {
+  position: relative; background: var(--input-surface); color: var(--input-text); border-radius: 9px;
+  box-shadow: inset 0 0 0 1px var(--input-border); min-width: 2.35rem; min-height: 2.35rem;
 }
-:is([data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"] button) > * { visibility: hidden; }
+:is([data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"] button) :is(svg, [data-testid="stIconMaterial"]) { opacity: 0; }
 :is([data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"] button)::after {
-  content: "☰"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.16rem;
+  content: "☰"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.16rem; pointer-events: none;
 }
-[data-testid="stSidebarCollapseButton"], [data-testid="stSidebarCollapseButton"] button { visibility: visible !important; opacity: 1 !important; }
+[data-testid="stSidebarCollapseButton"] button :is(svg, [data-testid="stIconMaterial"]) { color: var(--input-text); }
+[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] { visibility: visible; opacity: 1; }
 [data-testid="stSidebar"] { border-right: 1px solid #d5e7ef; box-shadow: 8px 0 32px #234b6010; }
 [data-testid="stSidebarNavItems"] { padding-block: .4rem; }
-[data-testid="stSidebarNavLink"] { min-height: 2.15rem; border-radius: 9px; }
-[data-testid="stSidebarNavLink"][aria-current="page"] { background: #dceef8; color: #14597f; font-weight: 700; }
+[data-testid="stSidebarNavLink"] { min-height: 2.15rem; border-radius: 9px; color: var(--input-text); }
+:is([data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"] button,
+    [data-testid="stSidebarCollapseButton"] button, [data-testid="stSidebarNavLink"]):hover { background: var(--input-hover); }
+[data-testid="stSidebarNavLink"][aria-current="page"] { background: var(--input-selected); color: var(--input-text); font-weight: 700; }
+:is([data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"] button,
+    [data-testid="stSidebarCollapseButton"] button, [data-testid="stSidebarNavLink"], .st-key-prediction-modes a):focus-visible {
+  outline: 2px solid var(--input-focus); outline-offset: 2px;
+}
 .reading-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: .55rem; }
 .reading-tile { background: #fff; border: 1px solid #d9e8f5; border-radius: 11px; padding: .68rem .8rem; }
 .reading-label { color: #48667d; font-size: .8rem; }

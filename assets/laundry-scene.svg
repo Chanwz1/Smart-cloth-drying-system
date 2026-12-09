@@ -1,22 +1,33 @@
 <svg class="laundry-scene" viewBox="0 0 720 365" fill="none" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <linearGradient id="yard-day" x2="0" y2="1">
-      <stop stop-color="#96D1F2"/><stop offset="1" stop-color="#EBF8EC"/>
+      <stop class="sky-top" stop-color="#96D1F2"/><stop class="sky-horizon" offset="1" stop-color="#EBF8EC"/>
     </linearGradient>
     <linearGradient id="yard-storm" x2="0" y2="1">
-      <stop stop-color="#6E8DAE"/><stop offset="1" stop-color="#C6D5E1"/>
+      <stop class="storm-top" stop-color="#6E8DAE"/><stop class="storm-horizon" offset="1" stop-color="#C6D5E1"/>
     </linearGradient>
     <linearGradient id="yard-lawn" x2="0" y2="1">
-      <stop stop-color="#80BEA9"/><stop offset="1" stop-color="#B9DDC0"/>
+      <stop class="lawn-near" stop-color="#80BEA9"/><stop class="lawn-far" offset="1" stop-color="#B9DDC0"/>
     </linearGradient>
     <clipPath id="yard-rain"><path d="M0 74h720v249H0z"/></clipPath>
   </defs>
   <rect width="720" height="365" fill="url(#yard-day)"/>
+  <g class="night-stars" fill="#F6F4FF">
+    <path class="star" d="m93 48 1.4 4.5 4.6 1.5-4.6 1.4L93 60l-1.4-4.6L87 54l4.6-1.5Z"/>
+    <path class="star" d="m259 70 1.4 4.5 4.6 1.5-4.6 1.4L259 82l-1.4-4.6L253 76l4.6-1.5Z"/>
+    <path class="star" d="m381 42 1.4 4.5 4.6 1.5-4.6 1.4L381 54l-1.4-4.6L375 48l4.6-1.5Z"/>
+    <circle class="star" cx="146" cy="105" r="2.6"/><circle class="star" cx="332" cy="111" r="2.4"/>
+    <circle class="star" cx="621" cy="55" r="2.6"/><circle class="star" cx="443" cy="83" r="2.8"/>
+  </g>
+  <g class="night-moon">
+    <circle cx="517" cy="79" r="52" fill="#B7D5F5" opacity=".12"/>
+    <path d="M531 51a30 30 0 1 0 12 48 29 29 0 0 1-12-48Z" fill="#F2F1E0"/>
+  </g>
   <rect class="storm-sky" width="720" height="365" fill="url(#yard-storm)"/>
   <g class="day-sun">
     <circle cx="517" cy="86" r="61" fill="#FFF4CF" opacity=".53"/>
     <circle cx="517" cy="86" r="34" fill="#FFCF75"/>
-    <circle cx="517" cy="86" r="27" fill="#FFE4A0"/>
+    <circle class="sun-face" cx="517" cy="86" r="27" fill="#FFE4A0"/>
     <path class="sun-rays" d="M517 35v9m0 84v9m-51-51h9m84 0h9m-87-36 6 6m60 60 6 6m0-72-6 6m-60 60-6 6" stroke="#FFF4BA" stroke-width="4" stroke-linecap="round"/>
   </g>
   <g class="day-clouds" fill="#fff" opacity=".88">
@@ -28,7 +39,7 @@
     <path d="M242 75c0-11 11-19 23-18 8-21 39-27 56-14 23-12 52 3 54 22 21-4 39 5 39 18 0 10-12 16-27 16h-113c-18 0-32-9-32-24Z"/>
     <path d="M459 65c5-16 24-22 37-15 11-17 37-24 56-9 19-6 37 6 40 18 16-2 32 6 32 20 0 12-11 18-27 18H492c-25 0-41-17-33-32Z" opacity=".82"/>
   </g>
-  <path d="M0 254c100-41 171-48 268-16 87 28 143 23 226-5 92-31 151-28 226-3v135H0Z" fill="#B1D8C5"/>
+  <path class="yard-hills" d="M0 254c100-41 171-48 268-16 87 28 143 23 226-5 92-31 151-28 226-3v135H0Z" fill="#B1D8C5"/>
   <path d="M0 281c112-41 222-22 319 1 121 29 236 6 401-25v108H0Z" fill="url(#yard-lawn)"/>
   <path class="storm-sky" d="M0 281c112-41 222-22 319 1 121 29 236 6 401-25v108H0Z" fill="#849EAA"/>
   <ellipse cx="267" cy="321" rx="193" ry="17" fill="#527D76" opacity=".16"/>
@@ -65,11 +76,11 @@
     <path d="M-24-4v11M22-7v12" stroke="#F6ECD7" stroke-width="4" stroke-linecap="round"/>
   </g>
 
-  <path d="M550 167h138v144H550z" fill="#F0EEE1"/>
-  <path d="M635 165h53v146h-53z" fill="#DCE5DF"/>
+  <path class="house-front" d="M550 167h138v144H550z" fill="#F0EEE1"/>
+  <path class="house-side" d="M635 165h53v146h-53z" fill="#DCE5DF"/>
   <path d="m532 171 54-59h70l52 59Z" fill="#486E83" stroke="#385D74" stroke-width="4" stroke-linejoin="round"/>
   <path d="m539 169 140 0-48-54" stroke="#779CAE" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="563" y="193" width="38" height="34" rx="5" fill="#D4E8E9" stroke="#79999E" stroke-width="3"/>
+  <rect class="window-glow" x="563" y="193" width="38" height="34" rx="5" fill="#D4E8E9" stroke="#79999E" stroke-width="3"/>
   <path d="M582 194v32m-18-16h36" stroke="#94B1AE" stroke-width="2"/>
   <path d="M610 311v-72a24 24 0 0 1 48 0v72Z" fill="#42657A"/>
   <path class="door-light" d="M617 311v-72a17 17 0 0 1 34 0v72Z" fill="#FFE2A0"/>
