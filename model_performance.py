@@ -14,6 +14,17 @@ METRICS = {
     "accuracy": "Accuracy", "precision": "Precision", "recall": "Recall",
     "f1": "F1-score", "roc_auc": "ROC-AUC", "average_precision": "Average Precision",
 }
+METRIC_COLORS = {
+    "Accuracy": "#2563EB", "Precision": "#0891B2", "Recall": "#059669", "F1-score": "#8B5CF6",
+    "ROC-AUC": "#1E40AF", "Average Precision": "#0F766E",
+}
+CHART_TEXT = "#16324A"
+CHART_STYLE = {
+    "paper_bgcolor": "#FFFFFF", "plot_bgcolor": "#FFFFFF", "font_color": CHART_TEXT,
+    "xaxis_tickfont_color": CHART_TEXT, "yaxis_tickfont_color": CHART_TEXT,
+    "xaxis_title_font_color": CHART_TEXT, "yaxis_title_font_color": CHART_TEXT,
+}
+GRID_COLOR = "#EEF3F8"
 DESCRIPTIONS = {
     "Logistic Regression": "A linear classifier that estimates rain risk from a weighted combination of the inputs.",
     "Random Forest": "An ensemble that averages predictions from decision trees trained on bootstrapped samples.",
@@ -41,7 +52,7 @@ def show_confusion_matrix(name: str, report: pd.Series) -> None:
         texttemplate="%{z:,}", hovertemplate="Actual %{y}<br>Predicted %{x}<br>%{z:,} hours<extra></extra>",
     ))
     chart.update_layout(title={"text": "Test confusion matrix"}, height=246, margin={"l": 25, "r": 22, "t": 51, "b": 44},
-                        xaxis_title="Predicted class", yaxis_title="Actual class", paper_bgcolor="#fff")
+                        xaxis_title="Predicted class", yaxis_title="Actual class", **CHART_STYLE)
     chart.update_yaxes(autorange="reversed")
     st.plotly_chart(chart, key=f"confusion-{name}", config={"displayModeBar": False})
 
@@ -62,15 +73,15 @@ def show_model(name: str, report: pd.Series) -> None:
 
 def show_metric_chart(metrics: pd.DataFrame, labels: list[str], selected: str) -> None:
     chart = go.Figure()
-    for label, color in zip(labels, ("#2177b9", "#57a5bf", "#43897d", "#9a83ba")):
-        chart.add_bar(name=label, x=metrics["Model"], y=metrics[label], marker_color=color,
+    for label in labels:
+        chart.add_bar(name=label, x=metrics["Model"], y=metrics[label], marker_color=METRIC_COLORS[label],
                       hovertemplate="%{x}<br>%{y:.3f}<extra>%{fullData.name}</extra>")
-    chart.update_layout(height=245, barmode="group", margin={"l": 34, "r": 14, "t": 10, "b": 42},
-                        paper_bgcolor="#fff", plot_bgcolor="#fff", yaxis={"range": [0, 1], "gridcolor": "#e6eef7"},
-                        legend={"orientation": "h", "y": 1.1},
-                        xaxis={"tickmode": "array", "tickvals": metrics["Model"], "ticktext": [
+    chart.update_layout(height=245, barmode="group", barcornerradius=4, margin={"l": 34, "r": 14, "t": 10, "b": 42},
+                        yaxis={"range": [0, 1], "gridcolor": GRID_COLOR, "zerolinecolor": GRID_COLOR},
+                        legend={"orientation": "h", "y": 1.1, "font": {"size": 12, "color": CHART_TEXT}},
+                        xaxis={"showgrid": False, "tickmode": "array", "tickvals": metrics["Model"], "ticktext": [
                             f"<b>{name}</b>" if name == selected else name for name in metrics["Model"]
-                        ]})
+                        ]}, **CHART_STYLE)
     st.plotly_chart(chart, config={"displayModeBar": False}, key=f"metrics-{labels[0]}")
 
 
@@ -80,14 +91,15 @@ def show_importance(path: Path, selected: str) -> None:
         importance = pd.read_csv(path).sort_values("importance_mean", ascending=False)
         top = importance.head(10).iloc[::-1]
         chart = go.Figure(go.Bar(x=top["importance_mean"], y=top["feature"], orientation="h",
-                                 error_x={"array": top["importance_std"]}, marker_color="#268780"))
+                                 error_x={"array": top["importance_std"]}, marker_color=METRIC_COLORS["Average Precision"]))
     except (OSError, ValueError, KeyError):
         st.info("The matching permutation-importance report is unavailable.")
         return
     st.caption(f"Top 10 features for {selected}. Bars show the mean drop in validation Average Precision "
                "after shuffling each feature. Error bars show the standard deviation across five repeats.")
-    chart.update_layout(height=310, margin={"l": 12, "r": 25, "t": 10, "b": 40}, paper_bgcolor="#fff",
-                        plot_bgcolor="#fff", xaxis_title="Drop in Average Precision", yaxis={"automargin": True})
+    chart.update_layout(height=310, barcornerradius=4, margin={"l": 12, "r": 25, "t": 10, "b": 40},
+                        xaxis={"title": "Drop in Average Precision", "gridcolor": GRID_COLOR, "zerolinecolor": GRID_COLOR},
+                        yaxis={"automargin": True}, **CHART_STYLE)
     st.plotly_chart(chart, config={"displayModeBar": False})
     with st.expander("All feature importance values"):
         st.dataframe(importance, hide_index=True, height=290)
