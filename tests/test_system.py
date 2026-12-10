@@ -10,6 +10,7 @@ from unittest.mock import Mock, patch
 import numpy as np
 import pandas as pd
 import requests
+import streamlit as st
 from streamlit.testing.v1 import AppTest
 from streamlit.util import calc_hash
 
@@ -237,10 +238,50 @@ class InterfaceTests(unittest.TestCase):
             self.assertEqual(json.loads(self.scenes(app)[0].proto.json)["state"], "currently_raining")
             app.button[0].click().run(timeout=20)
             fetch.assert_called_with(LOCATIONS[2], now.floor("h"), refresh=True)
-            self.navigate(app, "weather-trends")
+            with patch("weather_api.fetch_weather_batch", return_value=dict.fromkeys(LOCATIONS, fetch.return_value)):
+                self.navigate(app, "weather-trends")
             self.assertFalse(app.exception)
-            self.assertEqual(len(app.get("plotly_chart")), 5)
+            self.assertEqual(len(app.get("plotly_chart")), 1)
             self.assertEqual(fetch.call_count, 3)
+
+    def test_trends_preload_and_compare_from_one_cached_batch(self):
+        st.cache_data.clear()
+        self.addCleanup(st.cache_data.clear)
+        now = pd.Timestamp.now(tz=TIMEZONE)
+        weather = parse_weather(sample_payload(now), now)
+        all_cities = dict.fromkeys(LOCATIONS, weather)
+        partial = {**all_cities, LOCATIONS[-1]: "Location unavailable"}
+        with patch("weather_api.fetch_weather_batch", side_effect=[all_cities, partial, WeatherError("API unavailable")]) as fetch:
+            app = AppTest.from_file(str(ROOT / "weather_trends.py")).run(timeout=20)
+            self.assertFalse(app.exception)
+            fetch.assert_called_once()
+            self.assertEqual(fetch.call_args.kwargs["past_hours"], 167)
+            self.assertEqual(len(fetch.call_args.kwargs["hourly_fields"]), 6)
+            self.assertIn("Last updated", app.caption[0].value)
+            app.selectbox(key="trends-attribute").select("Atmospheric pressure").run(timeout=20)
+            app.selectbox(key="trends-date-range").select(12).run(timeout=20)
+            app.selectbox(key="trends-location").select("All Locations").run(timeout=20)
+            chart, = app.get("plotly_chart")
+            figure = json.loads(chart.proto.spec)
+            self.assertEqual(len(figure["data"]), 7)
+            self.assertEqual({trace["name"] for trace in figure["data"]}, {city.name for city in LOCATIONS})
+            self.assertEqual(len({trace["line"]["color"] for trace in figure["data"]}), 7)
+            self.assertTrue(figure["layout"]["showlegend"])
+            self.assertEqual(figure["layout"]["yaxis"]["title"]["text"], "hPa")
+            self.assertEqual(app.dataframe[0].value.shape, (12, 7))
+            app.selectbox(key="trends-location").select("Penang").run(timeout=20)
+            self.assertEqual(app.selectbox(key="trends-date-range").value, 12)
+            self.assertEqual(app.selectbox(key="trends-attribute").value, "Atmospheric pressure")
+            app.selectbox(key="trends-location").select("All Locations").run(timeout=20)
+            fetch.assert_called_once()
+            app.button[0].click().run(timeout=20)
+            self.assertEqual(fetch.call_count, 2)
+            self.assertIn("Kuching", app.warning[0].value)
+            self.assertEqual(app.dataframe[0].value.shape, (12, 6))
+            app.button[0].click().run(timeout=20)
+            self.assertEqual(fetch.call_count, 3)
+            self.assertIn("last successful update", app.warning[0].value)
+            self.assertEqual(app.dataframe[0].value.shape, (12, 6))
 
     def test_animation_switches_with_model_output_and_current_rain(self):
         now = pd.Timestamp.now(tz=TIMEZONE)

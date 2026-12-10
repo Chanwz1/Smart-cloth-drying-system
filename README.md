@@ -11,7 +11,7 @@ A Streamlit prototype for deciding when to dry clothes outdoors in seven Malaysi
 - **Reset Inputs** clears the manual prediction and keeps the selected location, date, and time. It reloads historical or current weather and clears future manual entries.
 - **Prediction Comparison** lets you switch between the saved manual results and the current weather forecast from the same browser session.
 - **Model Performance** shows the notebook's held-out evaluation, tuned hyperparameters, confusion matrices and validation permutation importance.
-- **Weather Trends** displays 24 hourly readings for temperature, humidity, rain, cloud cover and wind. It can reuse the latest forecast's weather or fetch a different location.
+- **Weather Trends** preloads up to seven days of hourly weather for all seven cities and caches the batch for 15 minutes. Choose a city or **All Locations**, select a weather attribute and date range, and use the chart legend to toggle cities. **Refresh Data** updates the full batch.
 - **About** explains the forecast horizon, coverage and limitations.
 
 ## Install and launch

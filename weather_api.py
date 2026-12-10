@@ -53,7 +53,8 @@ def _number(value) -> float | None:
     return number if isfinite(number) else None
 
 
-def parse_weather(payload: dict, fetched_at: pd.Timestamp, *, through: pd.Timestamp | None = None) -> Weather:
+def parse_weather(payload: dict, fetched_at: pd.Timestamp, *, through: pd.Timestamp | None = None,
+                  hourly_fields: dict = HOURLY_FIELDS) -> Weather:
     """Convert the API response to local timestamps and CSV column names."""
     try:
         if payload["utc_offset_seconds"] != 8 * 3600:
@@ -64,7 +65,7 @@ def parse_weather(payload: dict, fetched_at: pd.Timestamp, *, through: pd.Timest
         if hours.hasnans or hours.has_duplicates or not hours.equals(hours.floor("h")):
             raise ValueError("Invalid hourly timestamps")
         columns = {}
-        for key, (header, unit) in HOURLY_FIELDS.items():
+        for key, (header, unit) in hourly_fields.items():
             if units.get(key) != unit or not isinstance(hourly[key], list):
                 raise ValueError(f"Invalid hourly field: {key}")
             values = pd.to_numeric(pd.Series(hourly[key], dtype=object), errors="coerce")
@@ -124,26 +125,33 @@ def _request_weather(location: Location, url: str, window: dict, *, through: pd.
     return parse_weather(payload, pd.Timestamp.now(tz=TIMEZONE), through=through)
 
 
-@st.cache_data(ttl=WEATHER_CACHE_SECONDS, max_entries=2, show_spinner=False)
-def _fetch_current_batch(cache_hour: pd.Timestamp) -> dict[Location, Weather | str]:
-    # The hour in the cache key prevents a snapshot crossing into a new hour.
+def fetch_weather_batch(hour: pd.Timestamp, *, past_hours: int, include_current: bool = False,
+                        hourly_fields: dict = HOURLY_FIELDS) -> dict[Location, Weather | str]:
+    """Request the same hourly window for the seven locations in one call."""
     latitudes = ",".join(str(location.latitude) for location in LOCATIONS)
     longitudes = ",".join(str(location.longitude) for location in LOCATIONS)
-    payload = _request_payload(FORECAST_URL, latitudes, longitudes, {
-        "current": ",".join(CURRENT_FIELDS), "past_hours": HISTORY_HOURS, "forecast_hours": 1,
-    })
+    window = {"hourly": ",".join(hourly_fields), "past_hours": past_hours, "forecast_hours": 1}
+    if include_current:
+        window["current"] = ",".join(CURRENT_FIELDS)
+    payload = _request_payload(FORECAST_URL, latitudes, longitudes, window)
     if not isinstance(payload, list) or len(payload) != len(LOCATIONS):
         raise WeatherError("Open-Meteo returned an incomplete response for the seven locations.")
 
     fetched_at = pd.Timestamp.now(tz=TIMEZONE)
-    through = min(cache_hour, fetched_at.floor("h"))
+    through = min(hour, fetched_at.floor("h"))
     weather = {}
     for location, result in zip(LOCATIONS, payload, strict=True):
         try:
-            weather[location] = parse_weather(result, fetched_at, through=through)
+            weather[location] = parse_weather(result, fetched_at, through=through, hourly_fields=hourly_fields)
         except WeatherError as exc:
             weather[location] = str(exc)
     return weather
+
+
+@st.cache_data(ttl=WEATHER_CACHE_SECONDS, max_entries=2, show_spinner=False)
+def _fetch_current_batch(cache_hour: pd.Timestamp) -> dict[Location, Weather | str]:
+    # The hour in the cache key prevents a snapshot crossing into a new hour.
+    return fetch_weather_batch(cache_hour, past_hours=HISTORY_HOURS, include_current=True)
 
 
 def fetch_weather(location: Location, cache_hour: pd.Timestamp, *, refresh: bool = False) -> Weather:
