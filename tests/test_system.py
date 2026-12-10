@@ -100,7 +100,40 @@ class WeatherAndModelTests(unittest.TestCase):
         # Call the function without its cache to test the request path.
         with patch("weather_api.requests.get", side_effect=requests.Timeout):
             with self.assertRaisesRegex(WeatherError, "too long"):
-                fetch_weather.__wrapped__(LOCATIONS[0], self.now.floor("h"))
+                fetch_weather(LOCATIONS[0], self.now.floor("h"), refresh=True)
+
+    def test_current_weather_batches_cities_and_refreshes_the_shared_cache(self):
+        from weather_api import _fetch_current_batch
+
+        hour = self.now.floor("h")
+        payload = [sample_payload(self.now) for _ in LOCATIONS]
+        for index, record in enumerate(payload):
+            record["current"]["temperature_2m"] = 23 + index
+        response = Mock()
+        response.json.return_value = payload
+        self.addCleanup(_fetch_current_batch.clear, hour)
+        with patch("weather_api.requests.get", return_value=response) as get:
+            first = fetch_weather(LOCATIONS[0], hour, refresh=True)
+            self.assertEqual(first.current["temperature_2m"], 23)
+            for index, city in enumerate(LOCATIONS):
+                weather = fetch_weather(city, hour)
+                self.assertEqual(weather.current["temperature_2m"], 23 + index)
+                self.assertEqual(weather.hourly.index.max(), hour)
+            get.assert_called_once()
+            query = get.call_args.kwargs["params"]
+            self.assertEqual([float(value) for value in query["latitude"].split(",")], [city.latitude for city in LOCATIONS])
+            self.assertEqual([float(value) for value in query["longitude"].split(",")], [city.longitude for city in LOCATIONS])
+
+            payload[0]["current"]["temperature_2m"] = 30
+            payload[1]["hourly_units"] = {}
+            fetch_weather(LOCATIONS[-1], hour, refresh=True)
+            self.assertEqual(fetch_weather(LOCATIONS[0], hour).current["temperature_2m"], 30)
+            with self.assertRaisesRegex(WeatherError, "unexpected hourly data"):
+                fetch_weather(LOCATIONS[1], hour)
+            self.assertEqual(get.call_count, 2)
+            response.json.return_value = payload[:-1]
+            with self.assertRaisesRegex(WeatherError, "incomplete response"):
+                fetch_weather(LOCATIONS[2], hour, refresh=True)
 
     def test_missing_hour_and_missing_value_are_distinct(self):
         self.payload["hourly"]["temperature_2m"][-2] = None
@@ -203,7 +236,7 @@ class InterfaceTests(unittest.TestCase):
             self.assertTrue(any("forecast-score" in item.proto.body for item in app.get("html")))
             self.assertEqual(json.loads(self.scenes(app)[0].proto.json)["state"], "currently_raining")
             app.button[0].click().run(timeout=20)
-            fetch.clear.assert_called_once()
+            fetch.assert_called_with(LOCATIONS[2], now.floor("h"), refresh=True)
             self.navigate(app, "weather-trends")
             self.assertFalse(app.exception)
             self.assertEqual(len(app.get("plotly_chart")), 5)
@@ -475,15 +508,18 @@ class LiveWeatherTests(unittest.TestCase):
         package = load_model()
         comparisons, issues = load_comparison_models(package)
         self.assertEqual(set(comparisons) | {package["model_name"]}, set(MODEL_FILES), issues)
-        for location in LOCATIONS:
-            with self.subTest(location=location.name):
-                weather = fetch_weather(location, pd.Timestamp.now(tz=TIMEZONE).floor("h"))
-                self.assertIsNotNone(weather.current_at)
-                self.assertGreaterEqual(len(weather.hourly), 24)
-                self.assertLessEqual(weather.hourly.index.max(), weather.fetched_at.floor("h"))
-                features = current_features(weather.hourly, location.id, weather.fetched_at)
-                scores = [predict_rain(model, features) for model in (package, *comparisons.values())]
-                print(f"{location.name}: " + ", ".join(f"{risk.model_name} {risk.probability:.1%}" for risk in scores))
+        hour = pd.Timestamp.now(tz=TIMEZONE).floor("h")
+        with patch("weather_api.requests.get", wraps=requests.get) as get:
+            for index, location in enumerate(LOCATIONS):
+                with self.subTest(location=location.name):
+                    weather = fetch_weather(location, hour, refresh=index == 0)
+                    self.assertIsNotNone(weather.current_at)
+                    self.assertGreaterEqual(len(weather.hourly), 24)
+                    self.assertLessEqual(weather.hourly.index.max(), hour)
+                    features = current_features(weather.hourly, location.id, hour)
+                    scores = [predict_rain(model, features) for model in (package, *comparisons.values())]
+                    print(f"{location.name}: " + ", ".join(f"{risk.model_name} {risk.probability:.1%}" for risk in scores))
+            get.assert_called_once()
 
 
 if __name__ == "__main__":

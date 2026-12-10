@@ -239,7 +239,8 @@ def main() -> None:
         readiness = st.empty()
         overview = st.container()
         readings = weather_fields(bounds, defaults, revision, editable)
-        with st.expander("Advanced Weather Inputs"):
+        with st.container(border=True, key="advanced-weather-inputs"):
+            st.markdown("#### Advanced Weather Inputs")
             st.caption("The three consecutive hours before the selected time are shown oldest first. "
                        "Lags, rolling statistics, weather changes, dew point depression and month features are calculated automatically.")
             previous = previous_weather_fields(bounds, defaults, revision, editable)

@@ -71,10 +71,9 @@ def update_current(location: Location, now: pd.Timestamp, refresh: bool, model_n
     st.session_state.current_error = None
     try:
         with st.spinner("Updating current weather…"):
-            if refresh:
-                fetch_weather.clear(location, hour)
-            weather = fetch_weather(location, hour)
+            weather = fetch_weather(location, hour, refresh=refresh)
             st.session_state.current_weather = (location, weather)
+            st.session_state.current_request = (request, weather.fetched_at)
             # A failed score for fresh weather must not appear beside an older score.
             st.session_state.pop("current_prediction", None)
             save_result("current_prediction", predict_hour(location, hour, weather, CURRENT_SOURCE, model_name))

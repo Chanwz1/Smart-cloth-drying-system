@@ -71,7 +71,7 @@ The Model Performance page reads the historical notebook report. It does not rec
 
 ## From weather data to a prediction
 
-- `weather_api.py` requests current conditions and a short hourly history from the [Open-Meteo Forecast API](https://open-meteo.com/en/docs). Future timestamps are discarded. The app caches each location's response for up to five minutes and refreshes it on demand.
+- `weather_api.py` requests current conditions and a short hourly history for all seven locations in one [Open-Meteo Forecast API](https://open-meteo.com/en/docs) call. The batch is cached for up to five minutes. Switching cities reuses the batch, and **Refresh** fetches a new batch. Hourly model inputs exclude future timestamps.
 - `preprocessing.py` reconstructs the CSV's dew-point depression, 1- and 3-hour weather changes, rain lags, previous-three-hour rain sum, humidity mean and sample pressure standard deviation. The windows exclude the current hour. Month features encode January at angle zero. The CSV also has hour sine and cosine, but the fitted pipeline uses only the month pair.
 - `prediction.py` checks all 31 feature names and their order against the exported pipeline, caches the model, and classifies the rain score using the exported threshold. Scoring requires the current hourly timestamp and three preceding hourly timestamps. Partial numeric gaps use the existing pipeline imputer. A missing hourly record prevents scoring.
 - `config.py` preserves IDs 0–6 for Kuala Lumpur, Johor Bahru, Penang, Kota Bharu, Kuantan, Kota Kinabalu and Kuching. The weather queries use representative city coordinates, with George Town representing Penang. `app.py` and `.streamlit/config.toml` contain the dashboard and theme.

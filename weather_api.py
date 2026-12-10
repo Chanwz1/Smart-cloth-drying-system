@@ -9,7 +9,7 @@ import requests
 import streamlit as st
 
 from config import (
-    CURRENT_FIELDS, FORECAST_URL, HISTORY_HOURS, HOURLY_FIELDS, TIMEZONE,
+    CURRENT_FIELDS, FORECAST_URL, HISTORY_HOURS, HOURLY_FIELDS, LOCATIONS, TIMEZONE,
     WEATHER_CACHE_SECONDS, Location,
 )
 
@@ -98,10 +98,10 @@ def parse_weather(payload: dict, fetched_at: pd.Timestamp, *, through: pd.Timest
     return Weather(frame, readings, current_at, interval_minutes, fetched_at)
 
 
-def _request_weather(location: Location, url: str, window: dict, *, through: pd.Timestamp | None = None) -> Weather:
+def _request_payload(url: str, latitude: float | str, longitude: float | str, window: dict) -> dict | list:
     params = {
-        "latitude": location.latitude,
-        "longitude": location.longitude,
+        "latitude": latitude,
+        "longitude": longitude,
         "timezone": TIMEZONE,
         "temperature_unit": "celsius",
         "wind_speed_unit": "kmh",
@@ -112,20 +112,50 @@ def _request_weather(location: Location, url: str, window: dict, *, through: pd.
     try:
         response = requests.get(url, params=params, timeout=(5, 15))
         response.raise_for_status()
-        payload = response.json()
+        return response.json()
     except requests.Timeout as exc:
         raise WeatherError("Open-Meteo took too long to respond. Try again.") from exc
     except (requests.RequestException, ValueError) as exc:
         raise WeatherError("Could not load Open-Meteo weather for the requested time. Try again.") from exc
+
+
+def _request_weather(location: Location, url: str, window: dict, *, through: pd.Timestamp | None = None) -> Weather:
+    payload = _request_payload(url, location.latitude, location.longitude, window)
     return parse_weather(payload, pd.Timestamp.now(tz=TIMEZONE), through=through)
 
 
-@st.cache_data(ttl=WEATHER_CACHE_SECONDS, max_entries=14, show_spinner=False)
-def fetch_weather(location: Location, cache_hour: pd.Timestamp) -> Weather:
+@st.cache_data(ttl=WEATHER_CACHE_SECONDS, max_entries=2, show_spinner=False)
+def _fetch_current_batch(cache_hour: pd.Timestamp) -> dict[Location, Weather | str]:
     # The hour in the cache key prevents a snapshot crossing into a new hour.
-    return _request_weather(location, FORECAST_URL, {
+    latitudes = ",".join(str(location.latitude) for location in LOCATIONS)
+    longitudes = ",".join(str(location.longitude) for location in LOCATIONS)
+    payload = _request_payload(FORECAST_URL, latitudes, longitudes, {
         "current": ",".join(CURRENT_FIELDS), "past_hours": HISTORY_HOURS, "forecast_hours": 1,
     })
+    if not isinstance(payload, list) or len(payload) != len(LOCATIONS):
+        raise WeatherError("Open-Meteo returned an incomplete response for the seven locations.")
+
+    fetched_at = pd.Timestamp.now(tz=TIMEZONE)
+    through = min(cache_hour, fetched_at.floor("h"))
+    weather = {}
+    for location, result in zip(LOCATIONS, payload, strict=True):
+        try:
+            weather[location] = parse_weather(result, fetched_at, through=through)
+        except WeatherError as exc:
+            weather[location] = str(exc)
+    return weather
+
+
+def fetch_weather(location: Location, cache_hour: pd.Timestamp, *, refresh: bool = False) -> Weather:
+    """Get a city's current and recent weather from the shared seven-city batch."""
+    if location not in LOCATIONS:
+        raise WeatherError("Select one of the seven supported weather locations.")
+    if refresh:
+        _fetch_current_batch.clear(cache_hour)
+    result = _fetch_current_batch(cache_hour)[location]
+    if isinstance(result, str):
+        raise WeatherError(result)
+    return result
 
 
 @st.cache_data(ttl=WEATHER_CACHE_SECONDS, max_entries=14, show_spinner=False)
