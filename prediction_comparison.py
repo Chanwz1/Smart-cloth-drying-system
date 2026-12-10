@@ -5,9 +5,11 @@ from html import escape
 import plotly.graph_objects as go
 import streamlit as st
 
-from config import MODEL_FILES, MODEL_LABELS
+from config import MODEL_FILES, MODEL_LABELS, TAB10
 from prediction import ModelError, load_model, score_comparison
 from weather_prediction import PredictionSnapshot, forecast_period, prediction_class
+
+MODEL_COLORS = dict(zip(MODEL_FILES, TAB10[:len(MODEL_FILES)], strict=True))
 
 
 def compare(snapshot: PredictionSnapshot):
@@ -50,7 +52,8 @@ def show_comparison(predictions, selected) -> None:
     chart = go.Figure(go.Bar(
         x=[risk.probability * 100 for risk in scored], y=[risk.model_name for risk in scored],
         orientation="h", text=[f"{risk.probability:.1%}" for risk in scored], textposition="outside",
-        marker_color=["#2177b9" if risk.model_name == selected else "#80b4d4" for risk in scored],
+        marker_color=[MODEL_COLORS[risk.model_name] for risk in scored],
+        marker_line={"color": "#16324A", "width": [2 if risk.model_name == selected else 0 for risk in scored]},
         cliponaxis=False, hovertemplate="%{y}<br>Rainfall risk %{x:.2f}%<extra></extra>",
     ))
     chart.update_layout(height=230, margin={"l": 12, "r": 46, "t": 16, "b": 32}, paper_bgcolor="#fff",

@@ -8,16 +8,13 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from config import MODEL_FILES, MODEL_LABELS, NOTEBOOK_OUTPUT, ROOT
+from config import MODEL_FILES, MODEL_LABELS, NOTEBOOK_OUTPUT, ROOT, TAB10
 
 METRICS = {
     "accuracy": "Accuracy", "precision": "Precision", "recall": "Recall",
     "f1": "F1-score", "roc_auc": "ROC-AUC", "average_precision": "Average Precision",
 }
-METRIC_COLORS = {
-    "Accuracy": "#2563EB", "Precision": "#0891B2", "Recall": "#059669", "F1-score": "#8B5CF6",
-    "ROC-AUC": "#1E40AF", "Average Precision": "#0F766E",
-}
+METRIC_COLORS = dict(zip(METRICS.values(), TAB10[:len(METRICS)], strict=True))
 CHART_TEXT = "#16324A"
 CHART_STYLE = {
     "paper_bgcolor": "#FFFFFF", "plot_bgcolor": "#FFFFFF", "font_color": CHART_TEXT,

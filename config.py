@@ -19,6 +19,10 @@ MODEL_FILES = {
     "MLP": "mlp.joblib",
 }
 MODEL_LABELS = {name: "Multi-Layer Perceptron (MLP)" if name == "MLP" else name for name in MODEL_FILES}
+TAB10 = (
+    "#1F77B4", "#FF7F0E", "#2CA02C", "#D62728", "#9467BD",
+    "#8C564B", "#E377C2", "#7F7F7F", "#BCBD22", "#17BECF",
+)
 
 
 @dataclass(frozen=True)

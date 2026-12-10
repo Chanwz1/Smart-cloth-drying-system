@@ -4,24 +4,23 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from config import HOURLY_FIELDS, LOCATIONS, TIMEZONE
+from config import HOURLY_FIELDS, LOCATIONS, TAB10, TIMEZONE
 from preprocessing import CLOUD, HUMIDITY, PRESSURE, RAIN, TEMPERATURE, WIND
 from weather_api import Weather, WeatherError, fetch_weather_batch
 
 TRENDS = {
-    "Temperature": (TEMPERATURE, "°C", "#d47739"),
-    "Relative humidity": (HUMIDITY, "%", "#257bb8"),
-    "Rainfall": (RAIN, "mm", "#4293d9"),
-    "Cloud cover": (CLOUD, "%", "#627da6"),
-    "Wind speed": (WIND, "km/h", "#268780"),
-    "Atmospheric pressure": (PRESSURE, "hPa", "#845cab"),
+    "Temperature": (TEMPERATURE, "°C", TAB10[0]),
+    "Relative humidity": (HUMIDITY, "%", TAB10[1]),
+    "Rainfall": (RAIN, "mm", TAB10[2]),
+    "Cloud cover": (CLOUD, "%", TAB10[3]),
+    "Wind speed": (WIND, "km/h", TAB10[4]),
+    "Atmospheric pressure": (PRESSURE, "hPa", TAB10[5]),
 }
 TREND_COLUMNS = [column for column, _, _ in TRENDS.values()]
 TREND_FIELDS = {key: field for key, field in HOURLY_FIELDS.items() if field[0] in TREND_COLUMNS}
 DATE_RANGES = {6: "Last 6 hours", 12: "Last 12 hours", 24: "Last 24 hours", 72: "Last 3 days", 168: "Last 7 days"}
 ALL_LOCATIONS = "All Locations"
-CITY_COLORS = dict(zip((city.name for city in LOCATIONS),
-                       ("#257bb8", "#c66529", "#268780", "#845cab", "#a94859", "#697724", "#536684"), strict=True))
+CITY_COLORS = dict(zip((city.name for city in LOCATIONS), TAB10[:len(LOCATIONS)], strict=True))
 
 
 @st.cache_data(ttl=15 * 60, max_entries=1, show_spinner="Loading weather for all seven locations…")
