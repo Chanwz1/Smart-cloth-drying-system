@@ -4,6 +4,7 @@ import json
 import os
 import sys
 import unittest
+from dataclasses import replace
 from datetime import date, time
 from unittest.mock import Mock, patch
 
@@ -246,18 +247,22 @@ class InterfaceTests(unittest.TestCase):
         now = pd.Timestamp.now(tz=TIMEZONE)
         weather = parse_weather(sample_payload(now), now)
         all_cities = dict.fromkeys(LOCATIONS, weather)
-        partial = {**all_cities, LOCATIONS[2]: "Penang weather is unavailable."}
-        with patch("weather_api.fetch_weather_batch", side_effect=[all_cities, partial]) as fetch:
+        partial = dict.fromkeys(LOCATIONS, replace(weather, fetched_at=now + pd.Timedelta(seconds=1)))
+        partial[LOCATIONS[2]] = "Penang weather is unavailable."
+        with patch("trend_history.fetch_weather_batch", side_effect=[all_cities, partial, WeatherError("Refresh failed.")]) as fetch, \
+                patch("trend_history.fetch_weather_range_batch", return_value=all_cities) as fetch_range:
             app = AppTest.from_file(str(ROOT / "app.py"))
             self.navigate(app, "weather-trends")
             self.assertFalse(app.exception)
             self.assertEqual([heading.value for heading in app.subheader], [city.name for city in LOCATIONS])
             self.assertEqual(len(app.get("plotly_chart")), 35)
             self.assertEqual(len(app.expander), 7)
-            self.assertFalse(app.selectbox)
-            self.assertFalse(app.button)
+            self.assertEqual([widget.label for widget in app.selectbox], ["Time range"])
+            self.assertEqual([button.label for button in app.button], ["Refresh Data"])
+            self.assertFalse(app.date_input)
+            self.assertIn("Last updated", app.caption[0].value)
             fetch.assert_called_once()
-            self.assertEqual(fetch.call_args.kwargs["past_hours"], 23)
+            self.assertEqual(fetch.call_args.kwargs["past_hours"], 167)
             self.assertEqual(set(fetch.call_args.kwargs["hourly_fields"]),
                              {"temperature_2m", "relative_humidity_2m", "rain", "cloud_cover", "wind_speed_10m"})
 
@@ -266,15 +271,31 @@ class InterfaceTests(unittest.TestCase):
             fetch.assert_called_once()
             self.assertEqual(len(app.get("plotly_chart")), 35)
 
-            st.cache_data.clear()
-            self.navigate(app, "about")
-            self.navigate(app, "weather-trends")
+            app.selectbox(key="trends-time-range").select("Last 6 hours").run(timeout=20)
+            self.assertEqual(len(app.dataframe[0].value), 6)
+            app.selectbox(key="trends-time-range").select("Custom Range").run(timeout=20)
+            self.assertEqual(len(app.date_input), 2)
+            self.assertEqual(len(app.time_input), 2)
+            fetch_range.assert_not_called()
+            app.date_input[0].set_value((now - pd.Timedelta(days=10)).date()).run(timeout=20)
+            fetch_range.assert_called_once()
+            self.assertEqual(fetch_range.call_args.args[1], now.floor("h") - pd.Timedelta(hours=168))
+            app.date_input[0].set_value((now - pd.Timedelta(days=8)).date()).run(timeout=20)
+            fetch_range.assert_called_once()
+            fetch.assert_called_once()
+
+            app.selectbox(key="trends-time-range").select("Last 24 hours").run(timeout=20)
+            app.button[0].click().run(timeout=20)
             self.assertFalse(app.exception)
             self.assertEqual(fetch.call_count, 2)
             self.assertEqual([heading.value for heading in app.subheader], [city.name for city in LOCATIONS])
-            self.assertEqual(len(app.get("plotly_chart")), 30)
-            self.assertEqual(len(app.expander), 6)
-            self.assertEqual(app.warning[0].value, "Penang weather is unavailable.")
+            self.assertEqual(len(app.get("plotly_chart")), 35)
+            updated = app.caption[0].value
+            app.button[0].click().run(timeout=20)
+            self.assertEqual(fetch.call_count, 3)
+            self.assertEqual(app.warning[0].value, "Refresh failed.")
+            self.assertEqual(app.caption[0].value, updated)
+            self.assertEqual(len(app.get("plotly_chart")), 35)
 
     def test_animation_switches_with_model_output_and_current_rain(self):
         now = pd.Timestamp.now(tz=TIMEZONE)

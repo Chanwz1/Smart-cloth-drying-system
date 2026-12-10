@@ -11,7 +11,7 @@ A Streamlit prototype for deciding when to dry clothes outdoors in seven Malaysi
 - **Reset Inputs** clears the manual prediction and keeps the selected location, date, and time. It reloads historical or current weather and clears future manual entries.
 - **Prediction Comparison** lets you switch between the saved manual results and the current weather forecast from the same browser session.
 - **Model Performance** shows the notebook's held-out evaluation, tuned hyperparameters, confusion matrices and validation permutation importance.
-- **Weather Trends** automatically loads 24 hours of temperature, humidity, rain, cloud cover and wind for all seven cities in one Open-Meteo request. Each city has its own charts and an expandable readings table. The page reuses the cached batch for up to five minutes.
+- **Weather Trends** opens with the last 24 hours for all seven cities and preloads a week in one Open-Meteo request. Choose a preset or enter a custom range in Malaysia Time. Each city keeps its original charts and hourly table. The page reuses cached readings, fetches missing periods as needed, and keeps the last successful readings if a request fails.
 - **About** explains the forecast horizon, coverage and limitations.
 
 ## Install and launch

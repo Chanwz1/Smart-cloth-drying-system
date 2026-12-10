@@ -128,12 +128,27 @@ def _request_weather(location: Location, url: str, window: dict, *, through: pd.
 def fetch_weather_batch(hour: pd.Timestamp, *, past_hours: int, include_current: bool = False,
                         hourly_fields: dict = HOURLY_FIELDS) -> dict[Location, Weather | str]:
     """Request the same hourly window for the seven locations in one call."""
-    latitudes = ",".join(str(location.latitude) for location in LOCATIONS)
-    longitudes = ",".join(str(location.longitude) for location in LOCATIONS)
-    window = {"hourly": ",".join(hourly_fields), "past_hours": past_hours, "forecast_hours": 1}
+    window = {"past_hours": past_hours, "forecast_hours": 1}
     if include_current:
         window["current"] = ",".join(CURRENT_FIELDS)
-    payload = _request_payload(FORECAST_URL, latitudes, longitudes, window)
+    return _request_weather_batch(FORECAST_URL, window, hour, hourly_fields)
+
+
+def fetch_weather_range_batch(start: pd.Timestamp, end: pd.Timestamp, *, archived: bool,
+                              hourly_fields: dict) -> dict[Location, Weather | str]:
+    """Request an explicit past window for Weather Trends."""
+    if archived:
+        window = {"start_date": start.date().isoformat(), "end_date": end.date().isoformat(), "models": "era5"}
+        return _request_weather_batch(ARCHIVE_URL, window, end, hourly_fields)
+    window = {"start_hour": start.strftime("%Y-%m-%dT%H:%M"), "end_hour": end.strftime("%Y-%m-%dT%H:%M")}
+    return _request_weather_batch(FORECAST_URL, window, end, hourly_fields)
+
+
+def _request_weather_batch(url: str, window: dict, hour: pd.Timestamp,
+                           hourly_fields: dict) -> dict[Location, Weather | str]:
+    latitudes = ",".join(str(location.latitude) for location in LOCATIONS)
+    longitudes = ",".join(str(location.longitude) for location in LOCATIONS)
+    payload = _request_payload(url, latitudes, longitudes, {**window, "hourly": ",".join(hourly_fields)})
     if not isinstance(payload, list) or len(payload) != len(LOCATIONS):
         raise WeatherError("Open-Meteo returned an incomplete response for the seven locations.")
 
